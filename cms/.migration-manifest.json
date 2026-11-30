@@ -1,0 +1,221 @@
+{
+  "version": 1,
+  "sourceDatabase": "talentwave_cms",
+  "destinationDatabase": "talentwave_payload",
+  "updatedAt": "2026-11-30T17:07:09.669Z",
+  "blogCategories": {
+    "cmws47zs60001wv0a65y4rioe": {
+      "legacyId": "cmws47zs60001wv0a65y4rioe",
+      "payloadId": "0177f719-2a8c-40cf-9576-43b410e795e8",
+      "slug": "digital-marketing",
+      "updatedAt": "2026-11-30T17:07:08.400Z"
+    },
+    "cmws47zsb0002wv0aq4kz5arb": {
+      "legacyId": "cmws47zsb0002wv0aq4kz5arb",
+      "payloadId": "7d819c79-99f9-4047-9d19-9d889686e55a",
+      "slug": "seo",
+      "updatedAt": "2026-11-30T17:07:08.423Z"
+    },
+    "cmws47zsd0003wv0aw3upzot4": {
+      "legacyId": "cmws47zsd0003wv0aw3upzot4",
+      "payloadId": "237482ea-378d-4903-bc7f-fa78b7314c83",
+      "slug": "performance-marketing",
+      "updatedAt": "2026-11-30T17:07:08.429Z"
+    },
+    "cmws47zsd0004wv0aephxvubd": {
+      "legacyId": "cmws47zsd0004wv0aephxvubd",
+      "payloadId": "e1094aa2-024b-4109-8cbb-8f4fcff7915c",
+      "slug": "social-media",
+      "updatedAt": "2026-11-30T17:07:08.435Z"
+    },
+    "cmws47zse0005wv0ahtdgb4f6": {
+      "legacyId": "cmws47zse0005wv0ahtdgb4f6",
+      "payloadId": "2ae03cd7-193b-4271-b683-eb3d1eb43be4",
+      "slug": "branding-creative",
+      "updatedAt": "2026-11-30T17:07:08.441Z"
+    },
+    "cmws47zse0006wv0adq1oz0wl": {
+      "legacyId": "cmws47zse0006wv0adq1oz0wl",
+      "payloadId": "8fab92a9-669b-4607-a6ca-aec583c1dc23",
+      "slug": "web-development",
+      "updatedAt": "2026-11-30T17:07:08.447Z"
+    },
+    "cmws47zse0007wv0a5cqmvezb": {
+      "legacyId": "cmws47zse0007wv0a5cqmvezb",
+      "payloadId": "c40b2e40-eb01-4f16-9dcf-418a07af60fb",
+      "slug": "ai-automation",
+      "updatedAt": "2026-11-30T17:07:08.453Z"
+    }
+  },
+  "services": {
+    "cmws47zsg0008wv0a3e23g19f": {
+      "legacyId": "cmws47zsg0008wv0a3e23g19f",
+      "payloadId": "ed23acb0-e5e8-405e-955b-3c7500cfdf49",
+      "slug": "performance-marketing",
+      "updatedAt": "2026-11-30T17:07:08.757Z"
+    },
+    "cmws47zt5000ywv0amb1j35dl": {
+      "legacyId": "cmws47zt5000ywv0amb1j35dl",
+      "payloadId": "0f5799a5-c688-402a-bc78-4ec58d9e1c27",
+      "slug": "google-ads",
+      "updatedAt": "2026-11-30T17:07:08.915Z"
+    },
+    "cmws47zte001owv0atv3alslk": {
+      "legacyId": "cmws47zte001owv0atv3alslk",
+      "payloadId": "df903aac-4eb9-40d5-8f50-278c659afe33",
+      "slug": "meta-ads",
+      "updatedAt": "2026-11-30T17:07:08.978Z"
+    },
+    "cmws47ztx002ewv0am6csvfph": {
+      "legacyId": "cmws47ztx002ewv0am6csvfph",
+      "payloadId": "4f46ef0c-c676-4b0b-b679-1b3da5cdbc38",
+      "slug": "seo-search-growth",
+      "updatedAt": "2026-11-30T17:07:09.040Z"
+    },
+    "cmws47zud0034wv0aaj4an7jz": {
+      "legacyId": "cmws47zud0034wv0aaj4an7jz",
+      "payloadId": "72dbad42-f317-4fbc-9f38-61d3d012517a",
+      "slug": "web-development",
+      "updatedAt": "2026-11-30T17:07:09.099Z"
+    },
+    "cmws47zun003uwv0auw7ysqna": {
+      "legacyId": "cmws47zun003uwv0auw7ysqna",
+      "payloadId": "88e4c24b-9312-45d5-ac39-29ada98bd707",
+      "slug": "branding-identity",
+      "updatedAt": "2026-11-30T17:07:09.155Z"
+    },
+    "cmws47zuu004kwv0axcuktvu4": {
+      "legacyId": "cmws47zuu004kwv0axcuktvu4",
+      "payloadId": "1495bd12-ea1f-456c-84a0-de2e0d449e83",
+      "slug": "content-marketing",
+      "updatedAt": "2026-11-30T17:07:09.214Z"
+    },
+    "cmws47zv1005awv0aio90cfrn": {
+      "legacyId": "cmws47zv1005awv0aio90cfrn",
+      "payloadId": "2a723171-8681-4987-8864-4c8145c1a04c",
+      "slug": "video-marketing",
+      "updatedAt": "2026-11-30T17:07:09.270Z"
+    },
+    "cmws47zva0060wv0anixe4vbk": {
+      "legacyId": "cmws47zva0060wv0anixe4vbk",
+      "payloadId": "ad1637d5-4906-4da0-92a0-cc80f2f50def",
+      "slug": "ai-workflow-automation",
+      "updatedAt": "2026-11-30T17:07:09.332Z"
+    },
+    "cmws47zvg006qwv0al79mqshe": {
+      "legacyId": "cmws47zvg006qwv0al79mqshe",
+      "payloadId": "7c04a20d-4987-403c-be46-d44c82d85289",
+      "slug": "email-whatsapp-marketing",
+      "updatedAt": "2026-11-30T17:07:09.396Z"
+    },
+    "cmws47zvn007gwv0anjjzy3zz": {
+      "legacyId": "cmws47zvn007gwv0anjjzy3zz",
+      "payloadId": "c174727e-1fa5-4d8a-8d6f-955de3da82dd",
+      "slug": "social-media-marketing",
+      "updatedAt": "2026-11-30T17:07:09.466Z"
+    }
+  },
+  "blogPosts": {
+    "cmws47zvw0086wv0a6mjlpd88": {
+      "legacyId": "cmws47zvw0086wv0a6mjlpd88",
+      "payloadId": "a83f61b4-5248-4bc4-b552-2cc8f2c56173",
+      "slug": "seo-technical-authority-architecture",
+      "updatedAt": "2026-11-30T17:07:09.526Z"
+    },
+    "cmws47zwb008bwv0asqgoglah": {
+      "legacyId": "cmws47zwb008bwv0asqgoglah",
+      "payloadId": "c3a52efa-f439-4aea-83f2-91e2630aea47",
+      "slug": "performance-economics-cac-paid-acquisition",
+      "updatedAt": "2026-11-30T17:07:09.559Z"
+    },
+    "cmws47zwd008fwv0aii016emb": {
+      "legacyId": "cmws47zwd008fwv0aii016emb",
+      "payloadId": "14c2b960-4a78-4c54-a07b-816faed44761",
+      "slug": "nextjs-creative-engineering-high-performance",
+      "updatedAt": "2026-11-30T17:07:09.587Z"
+    },
+    "cmws47zwf008jwv0av8tluwey": {
+      "legacyId": "cmws47zwf008jwv0av8tluwey",
+      "payloadId": "aecaa234-7641-4297-8916-6f9ebfaa031a",
+      "slug": "autonomous-marketing-workflows-ai",
+      "updatedAt": "2026-11-30T17:07:09.616Z"
+    },
+    "cmws47zwg008nwv0a0pp6x45f": {
+      "legacyId": "cmws47zwg008nwv0a0pp6x45f",
+      "payloadId": "1489e170-3990-436c-84a4-3bf653128cff",
+      "slug": "brand-positioning-over-presence",
+      "updatedAt": "2026-11-30T17:07:09.648Z"
+    },
+    "cmws47zwi008rwv0a635wnemk": {
+      "legacyId": "cmws47zwi008rwv0a635wnemk",
+      "payloadId": "ed0e4e74-496c-425a-8118-c45fee69d1a9",
+      "slug": "internal-market-architecture-draft-only",
+      "updatedAt": "2026-11-30T17:07:09.669Z"
+    }
+  },
+  "mediaByKey": {
+    "/images/hero-fallback/stage-0-sculpture.webp::fabba71ffebfcee379c8cfe18bc6313694b4c28caaf390d07596ccf1a083ea9d": {
+      "sourcePath": "/images/hero-fallback/stage-0-sculpture.webp",
+      "sha256": "fabba71ffebfcee379c8cfe18bc6313694b4c28caaf390d07596ccf1a083ea9d",
+      "payloadId": "2ea2603d-3479-411b-b0c1-ff9b152a65da",
+      "filename": "stage-0-sculpture.webp",
+      "updatedAt": "2026-11-30T17:07:06.890Z"
+    },
+    "/images/hero-fallback/stage-1-initiation.webp::971a2a5a7d41804805b42e687ccb54345a7e6262c8f0a21f6bcd21155b723753": {
+      "sourcePath": "/images/hero-fallback/stage-1-initiation.webp",
+      "sha256": "971a2a5a7d41804805b42e687ccb54345a7e6262c8f0a21f6bcd21155b723753",
+      "payloadId": "05c26713-3528-4c96-912c-9c2bb09085a2",
+      "filename": "stage-1-initiation.webp",
+      "updatedAt": "2026-11-30T17:07:07.213Z"
+    },
+    "/images/hero-fallback/stage-2-billow.webp::389314124188feba441b8585b57bc804aa68b50f36aab3ad8ce294bcb6293aa9": {
+      "sourcePath": "/images/hero-fallback/stage-2-billow.webp",
+      "sha256": "389314124188feba441b8585b57bc804aa68b50f36aab3ad8ce294bcb6293aa9",
+      "payloadId": "e57fc0a9-8ebd-4e41-bf62-b12501bc9475",
+      "filename": "stage-2-billow.webp",
+      "updatedAt": "2026-11-30T17:07:07.587Z"
+    },
+    "/images/hero-fallback/stage-3-blast.webp::834f26a9940f648abd4c4fed39167d1f767d508305fa89063d39390e1bc13da5": {
+      "sourcePath": "/images/hero-fallback/stage-3-blast.webp",
+      "sha256": "834f26a9940f648abd4c4fed39167d1f767d508305fa89063d39390e1bc13da5",
+      "payloadId": "8d4ec977-44a6-4df2-9379-d4f7c58210ca",
+      "filename": "stage-3-blast.webp",
+      "updatedAt": "2026-11-30T17:07:07.996Z"
+    },
+    "/images/hero-fallback/stage-4-dispersal.webp::4cc91e67742fbdb5a667c01ab788edd5ce1279717c4bbda3a0e6438b9e96e0f6": {
+      "sourcePath": "/images/hero-fallback/stage-4-dispersal.webp",
+      "sha256": "4cc91e67742fbdb5a667c01ab788edd5ce1279717c4bbda3a0e6438b9e96e0f6",
+      "payloadId": "07ae3ec4-f9a6-4384-b734-95b49467dd07",
+      "filename": "stage-4-dispersal.webp",
+      "updatedAt": "2026-11-30T17:07:08.327Z"
+    },
+    "/images/logo.png::0fd56733c690d0f9422e15dd4c347702a87d5f2f441b39bd6d52822dc8eb64c5": {
+      "sourcePath": "/images/logo.png",
+      "sha256": "0fd56733c690d0f9422e15dd4c347702a87d5f2f441b39bd6d52822dc8eb64c5",
+      "payloadId": "4b48d4bb-1e91-41e1-8338-1b3add68845a",
+      "filename": "logo.png",
+      "updatedAt": "2026-11-30T17:07:08.347Z"
+    },
+    "/images/logo-transparent-square.png::c7c11888c51055657d99f5f0800e2f98745a29d82be7e1a1c9cc1e5ff8d7e558": {
+      "sourcePath": "/images/logo-transparent-square.png",
+      "sha256": "c7c11888c51055657d99f5f0800e2f98745a29d82be7e1a1c9cc1e5ff8d7e558",
+      "payloadId": "1f22a242-bded-444d-be20-704a963367f1",
+      "filename": "logo-transparent-square.png",
+      "updatedAt": "2026-11-30T17:07:08.370Z"
+    },
+    "/icon.png::f2f7902d4ffa6e147b5705a7240135a99337226b0e2f893a3363dc1355b38fe2": {
+      "sourcePath": "/icon.png",
+      "sha256": "f2f7902d4ffa6e147b5705a7240135a99337226b0e2f893a3363dc1355b38fe2",
+      "payloadId": "92d0b922-5440-4cb7-abcd-b25103603798",
+      "filename": "icon.png",
+      "updatedAt": "2026-11-30T17:07:08.379Z"
+    },
+    "/apple-icon.png::f1eadfaa8cb39c1a76cc2c7b207b5cf1fdbd0a45824e59fc9d0ccb1eeb7ba512": {
+      "sourcePath": "/apple-icon.png",
+      "sha256": "f1eadfaa8cb39c1a76cc2c7b207b5cf1fdbd0a45824e59fc9d0ccb1eeb7ba512",
+      "payloadId": "cca931cb-02a4-4884-81a0-3ffbd73ee02d",
+      "filename": "apple-icon.png",
+      "updatedAt": "2026-11-30T17:07:08.390Z"
+    }
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "name": "talentwave-cms",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev -p 3001",
+    "build": "next build",
+    "start": "next start -p 3001",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "payload": "PAYLOAD_CONFIG_PATH=src/payload.config.ts payload",
+    "generate:types": "PAYLOAD_CONFIG_PATH=src/payload.config.ts payload generate:types",
+    "generate:importmap": "PAYLOAD_CONFIG_PATH=src/payload.config.ts payload generate:importmap",
+    "migrate:create": "PAYLOAD_CONFIG_PATH=src/payload.config.ts payload migrate:create",
+    "migrate": "PAYLOAD_CONFIG_PATH=src/payload.config.ts payload migrate",
+    "migrate:legacy:dry-run": "tsx scripts/migrate-legacy-data.ts --dry-run",
+    "migrate:legacy": "tsx scripts/migrate-legacy-data.ts",
+    "provision:owner": "tsx scripts/provision-owner.ts",
+    "verify:foundation": "tsx scripts/verify-foundation.ts",
+    "test": "tsx --test --test-concurrency=1 --test-force-exit tests/*.test.ts",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate:dev": "prisma migrate dev",
+    "prisma:migrate:deploy": "prisma migrate deploy",
+    "prisma:seed": "tsx prisma/seed.ts",
+    "prisma:verify": "tsx prisma/verify.ts"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1179.0",
+    "@node-rs/argon2": "^2.0.2",
+    "@payloadcms/db-postgres": "3.94.2",
+    "@payloadcms/next": "3.94.2",
+    "@payloadcms/richtext-lexical": "3.94.2",
+    "@payloadcms/storage-s3": "3.94.2",
+    "@prisma/client": "^6.4.0",
+    "clsx": "^2.1.1",
+    "dotenv": "^16.4.7",
+    "graphql": "^16.15.0",
+    "lucide-react": "^1.16.0",
+    "next": "16.4.6",
+    "payload": "3.94.2",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "sharp": "^0.35.6",
+    "tailwind-merge": "^3.0.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.5",
+    "@types/react": "^19.0.10",
+    "@types/react-dom": "^19.0.4",
+    "eslint": "^9.21.0",
+    "eslint-config-next": "16.4.6",
+    "prisma": "^6.4.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.7.3"
+  }
+}

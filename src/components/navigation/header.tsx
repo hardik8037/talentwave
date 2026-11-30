@@ -1,0 +1,229 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import Image from "next/image";
+import { usePathname } from "next/navigation";
+import { ChevronDown, Menu, X, ArrowRight } from "lucide-react";
+import { MAIN_NAV_ITEMS } from "@/data/navigation";
+import { Button } from "@/components/ui/button";
+import { MegaMenu } from "@/components/navigation/mega-menu";
+import { MobileNav } from "@/components/navigation/mobile-nav";
+import { cn } from "@/lib/utils";
+
+export const Header: React.FC = () => {
+  const pathname = usePathname();
+  const [isMegaMenuOpen, setIsMegaMenuOpen] = React.useState(false);
+  const [isMobileNavOpen, setIsMobileNavOpen] = React.useState(false);
+  const [isScrolled, setIsScrolled] = React.useState(false);
+  const timeoutRef = React.useRef<NodeJS.Timeout | null>(null);
+  const mobileTriggerRef = React.useRef<HTMLButtonElement>(null);
+  const headerRef = React.useRef<HTMLElement>(null);
+  const isScrolledRef = React.useRef(false);
+
+  // Detect scroll to tighten header styling (deduplicated & throttled to prevent layout thrashing)
+  React.useEffect(() => {
+    let ticking = false;
+    const handleScroll = () => {
+      if (!ticking) {
+        window.requestAnimationFrame(() => {
+          ticking = false;
+          const scrolled = window.scrollY > 20;
+          if (scrolled !== isScrolledRef.current) {
+            isScrolledRef.current = scrolled;
+            setIsScrolled(scrolled);
+          }
+        });
+        ticking = true;
+      }
+    };
+
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    handleScroll();
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
+
+  // Close menus on route change
+  React.useEffect(() => {
+    setIsMegaMenuOpen(false);
+    setIsMobileNavOpen(false);
+  }, [pathname]);
+
+  // Clean close handler
+  const handleCloseMegaMenu = React.useCallback(() => {
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current);
+      timeoutRef.current = null;
+    }
+    setIsMegaMenuOpen(false);
+  }, []);
+
+  // Hover handlers with debounce grace period
+  const handleMouseEnterServices = React.useCallback(() => {
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current);
+      timeoutRef.current = null;
+    }
+    setIsMegaMenuOpen(true);
+  }, []);
+
+  const handleMouseLeaveServices = React.useCallback(() => {
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current);
+    }
+    timeoutRef.current = setTimeout(() => {
+      setIsMegaMenuOpen(false);
+    }, 250);
+  }, []);
+
+  // Hovering other nav items gently closes the mega menu
+  const handleMouseEnterOtherNav = () => {
+    if (isMegaMenuOpen) {
+      handleCloseMegaMenu();
+    }
+  };
+
+  return (
+    <header
+      ref={headerRef}
+      className={cn(
+        "fixed top-0 left-0 w-full z-50 transition-colors duration-200 flex items-center",
+        isMobileNavOpen
+          ? "bg-[#08090B] border-b border-white/[0.08] h-[72px] sm:h-[80px]"
+          : isScrolled
+          ? "bg-[#08090B]/92 backdrop-blur-md border-b border-white/[0.10] shadow-[0_16px_40px_rgba(0,0,0,0.7)] h-[72px] sm:h-[80px] transform-gpu"
+          : "bg-[#08090B]/40 backdrop-blur-sm border-b border-white/[0.04] h-[76px] sm:h-[88px] transform-gpu"
+      )}
+    >
+      {/* Full-Width Edge-to-Edge Navigation Container */}
+      <div className="w-full px-5 sm:px-8 lg:px-12 xl:px-16">
+        <div className="flex items-center justify-between gap-6">
+          {/* Brand Logo (Left) — Only Show Logo */}
+          <div className="flex items-center shrink-0">
+            <Link
+              href="/"
+              onMouseEnter={handleMouseEnterOtherNav}
+              className="group inline-flex items-center text-primary-text hover:opacity-90 transition-opacity"
+              aria-label="Talentwave Digital Home"
+            >
+              {/* Official Logo Symbol */}
+              <div className="relative shrink-0 flex items-center justify-center">
+                <Image
+                  src="/images/logo.png"
+                  alt="Talentwave Digital Logo"
+                  width={64}
+                  height={38}
+                  className="w-auto h-8 sm:h-9 md:h-10 object-contain transition-transform duration-300 group-hover:scale-105"
+                  priority
+                />
+              </div>
+            </Link>
+          </div>
+
+          {/* Desktop Navigation Links (Center / Right) */}
+          <nav className="hidden lg:flex items-center gap-2 xl:gap-3" aria-label="Main Navigation">
+            {MAIN_NAV_ITEMS.map((item) => {
+              const isActive = pathname === item.href;
+
+              if (item.hasMegaMenu) {
+                return (
+                  <div
+                    key={item.href}
+                    className="relative py-2.5 -my-2.5 flex items-center"
+                    onMouseEnter={handleMouseEnterServices}
+                    onMouseLeave={handleMouseLeaveServices}
+                  >
+                    <Link
+                      href={item.href}
+                      onClick={handleCloseMegaMenu}
+                      aria-expanded={isMegaMenuOpen}
+                      aria-controls="services-mega-menu"
+                      aria-haspopup="true"
+                      className={cn(
+                        "inline-flex items-center gap-2 px-4.5 py-2.5 rounded-full font-display text-[15px] xl:text-[16px] font-medium transition-all duration-200 cursor-pointer select-none",
+                        isMegaMenuOpen || pathname.startsWith("/services")
+                          ? "text-cyan liquid-glass-subtle border border-cyan/35 shadow-[0_0_16px_rgba(12,192,253,0.18)]"
+                          : "text-secondary-text hover:text-primary-text hover:bg-white/[0.05] border border-transparent"
+                      )}
+                    >
+                      <span>{item.label}</span>
+                      <ChevronDown
+                        className={cn(
+                          "w-4 h-4 transition-transform duration-200",
+                          isMegaMenuOpen && "rotate-180 text-cyan"
+                        )}
+                      />
+                    </Link>
+
+                    {/* Compact Floating Dropdown directly under the Services link */}
+                    <MegaMenu
+                      isOpen={isMegaMenuOpen}
+                      onClose={handleCloseMegaMenu}
+                      onMouseEnter={handleMouseEnterServices}
+                      onMouseLeave={handleMouseLeaveServices}
+                    />
+                  </div>
+                );
+              }
+
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onMouseEnter={handleMouseEnterOtherNav}
+                  className={cn(
+                    "relative px-4.5 py-2.5 rounded-full font-display text-[15px] xl:text-[16px] font-medium transition-all duration-200 select-none",
+                    isActive
+                      ? "text-cyan liquid-glass-subtle border border-cyan/35 shadow-[0_0_16px_rgba(12,192,253,0.18)]"
+                      : "text-secondary-text hover:text-primary-text hover:bg-white/[0.05] border border-transparent"
+                  )}
+                >
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+          </nav>
+
+          {/* Actions: Start a Project CTA & Mobile Hamburger (Right) */}
+          <div className="flex items-center gap-3.5">
+            <Link
+              href="/contact"
+              onMouseEnter={handleMouseEnterOtherNav}
+              className="hidden sm:inline-flex"
+            >
+              <Button
+                variant="primary"
+                size="md"
+                className="px-6 py-2.5 text-sm font-semibold shadow-[0_0_24px_rgba(12,192,253,0.28)]"
+                rightIcon={<ArrowRight className="w-4 h-4" />}
+              >
+                Start a Project
+              </Button>
+            </Link>
+
+            {/* Mobile Menu Trigger (Clean, No Glow, No Outline) */}
+            <button
+              ref={mobileTriggerRef}
+              type="button"
+              onClick={() => setIsMobileNavOpen(!isMobileNavOpen)}
+              aria-label={isMobileNavOpen ? "Close menu" : "Open menu"}
+              aria-expanded={isMobileNavOpen}
+              aria-controls="mobile-navigation-drawer"
+              className="lg:hidden p-2.5 rounded-lg text-secondary-text hover:text-primary-text hover:bg-white/[0.05] transition-colors cursor-pointer outline-none focus:outline-none focus-visible:outline-none ring-0 focus:ring-0 active:outline-none border-none select-none [-webkit-tap-highlight-color:transparent] shadow-none"
+            >
+              {isMobileNavOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Mobile Navigation Drawer with Focus Trapping & Restoration */}
+      <MobileNav
+        isOpen={isMobileNavOpen}
+        onClose={() => setIsMobileNavOpen(false)}
+        activePath={pathname}
+        triggerRef={mobileTriggerRef}
+      />
+    </header>
+  );
+};

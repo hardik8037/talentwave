@@ -1,0 +1,713 @@
+/* Talentwave Digital CMS Admin Styling */
+
+.tw-brand-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  color: var(--theme-text);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.tw-brand-wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.98rem;
+}
+
+.tw-brand-pill {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 0.14rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid rgba(12, 192, 253, 0.45);
+  color: #0cc0fd;
+  background: rgba(12, 192, 253, 0.08);
+}
+
+.tw-dashboard {
+  margin-bottom: 2.25rem;
+  padding: 1.5rem;
+  border: 1px solid var(--theme-elevation-150);
+  border-radius: 8px;
+  background: var(--theme-elevation-50);
+}
+
+.tw-dashboard__header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid var(--theme-elevation-150);
+}
+
+.tw-dashboard__eyebrow {
+  margin: 0 0 0.25rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: #0cc0fd;
+}
+
+.tw-dashboard__title {
+  margin: 0;
+  font-size: 1.45rem;
+  line-height: 1.2;
+}
+
+.tw-dashboard__subtitle {
+  margin: 0.4rem 0 0;
+  font-size: 0.875rem;
+  color: var(--theme-elevation-650);
+}
+
+.tw-dashboard__section {
+  margin-top: 1.5rem;
+}
+
+.tw-dashboard__section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
+.tw-dashboard__section-title {
+  margin: 0 0 0.75rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--theme-elevation-700);
+}
+
+.tw-dashboard__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.85rem;
+}
+
+.tw-stat-card,
+.tw-nav-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 1rem;
+  border-radius: 6px;
+  border: 1px solid var(--theme-elevation-150);
+  background: var(--theme-elevation-0);
+  color: var(--theme-text);
+  text-decoration: none;
+  transition: border-color 150ms ease, transform 150ms ease;
+}
+
+.tw-stat-card:hover,
+.tw-nav-card:hover {
+  border-color: #0cc0fd;
+}
+
+.tw-stat-card:focus-visible,
+.tw-nav-card:focus-visible,
+.tw-inquiry-pill:focus-visible,
+.tw-text-link:focus-visible {
+  outline: 2px solid #0cc0fd;
+  outline-offset: 2px;
+}
+
+.tw-stat-card__label,
+.tw-nav-card__title {
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.tw-nav-card__desc {
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--theme-elevation-650);
+}
+
+.tw-stat-card__metrics {
+  display: flex;
+  gap: 1.15rem;
+  flex-wrap: wrap;
+}
+
+.tw-stat-card__num {
+  display: block;
+  font-size: 1.35rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.tw-stat-card__caption {
+  font-size: 0.72rem;
+  color: var(--theme-elevation-600);
+}
+
+.tw-inquiry-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 0.75rem;
+}
+
+.tw-inquiry-pill {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 6px;
+  border: 1px solid var(--theme-elevation-150);
+  background: var(--theme-elevation-0);
+  color: var(--theme-text);
+  text-decoration: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.tw-inquiry-pill strong {
+  font-size: 1.2rem;
+}
+
+.tw-inquiry-pill span {
+  font-size: 0.75rem;
+  color: var(--theme-elevation-600);
+}
+
+.tw-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.55rem;
+  border-radius: 4px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.tw-badge--role {
+  background: rgba(59, 10, 107, 0.22);
+  border: 1px solid rgba(12, 192, 253, 0.45);
+  color: #0cc0fd;
+}
+
+.tw-badge--action {
+  background: var(--theme-elevation-150);
+  color: var(--theme-text);
+  font-family: monospace;
+}
+
+.tw-audit-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--theme-elevation-150);
+  border-radius: 6px;
+  background: var(--theme-elevation-0);
+}
+
+.tw-audit-item {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.65rem 0.9rem;
+  border-bottom: 1px solid var(--theme-elevation-100);
+  font-size: 0.83rem;
+}
+
+.tw-audit-item:last-child {
+  border-bottom: none;
+}
+
+.tw-audit-item__summary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tw-audit-item__meta {
+  font-size: 0.75rem;
+  color: var(--theme-elevation-600);
+  white-space: nowrap;
+}
+
+.tw-text-link {
+  font-size: 0.82rem;
+  color: #0cc0fd;
+  text-decoration: none;
+}
+
+.tw-dashboard__empty {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--theme-elevation-600);
+}
+
+@media (max-width: 720px) {
+  .tw-audit-item {
+    grid-template-columns: 1fr;
+    gap: 0.35rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tw-stat-card,
+  .tw-nav-card,
+  .tw-account-menu__trigger,
+  .tw-account-menu__chevron,
+  .tw-account-submit,
+  .tw-account-back-link {
+    transition: none;
+  }
+}
+
+/* Top Sidebar Dashboard Link */
+.tw-nav-top {
+  width: 100%;
+  margin-bottom: 0.5rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--theme-elevation-150);
+}
+
+.tw-dashboard-nav-link {
+  display: flex;
+  align-items: center;
+  position: relative;
+}
+
+.tw-dashboard-nav-link.active {
+  color: var(--theme-text);
+  font-weight: 600;
+}
+
+.tw-dashboard-nav-link__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.tw-dashboard-nav-link__icon {
+  flex-shrink: 0;
+  color: #0cc0fd;
+}
+
+/* Header Account Navigation Menu */
+.tw-account-menu {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.tw-account-menu__trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.32rem 0.65rem 0.32rem 0.38rem;
+  border: 1px solid var(--theme-elevation-200);
+  border-radius: 6px;
+  background: var(--theme-elevation-50);
+  color: var(--theme-text);
+  cursor: pointer;
+  font-family: var(--tw-font-body);
+  font-size: 0.8rem;
+  line-height: 1.2;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.tw-account-menu__trigger:hover,
+.tw-account-menu__trigger:focus-visible {
+  border-color: rgba(12, 192, 253, 0.55);
+  background: var(--theme-elevation-100);
+  outline: none;
+}
+
+.tw-account-menu__avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  background: rgba(59, 10, 107, 0.28);
+  border: 1px solid rgba(12, 192, 253, 0.4);
+  color: #0cc0fd;
+  font-family: var(--tw-font-display);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.tw-account-menu__identity {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 0.08rem;
+}
+
+.tw-account-menu__name {
+  font-weight: 600;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tw-account-menu__role {
+  font-size: 0.64rem;
+  letter-spacing: 0.06em;
+  color: #0cc0fd;
+  font-weight: 600;
+}
+
+.tw-account-menu__chevron {
+  opacity: 0.7;
+  transition: transform 140ms ease;
+}
+
+.tw-account-menu__chevron.is-open {
+  transform: rotate(180deg);
+}
+
+.tw-account-menu__dropdown {
+  position: absolute;
+  top: calc(100% + 0.45rem);
+  right: 0;
+  min-width: 230px;
+  padding: 0.4rem;
+  border: 1px solid var(--theme-elevation-200);
+  border-radius: 8px;
+  background: var(--theme-elevation-0);
+  box-shadow: 0 12px 32px rgba(8, 9, 11, 0.35);
+  z-index: 60;
+}
+
+.tw-account-menu__summary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.5rem 0.6rem;
+}
+
+.tw-account-menu__summary-name {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--theme-text);
+}
+
+.tw-account-menu__summary-email {
+  font-size: 0.75rem;
+  color: var(--theme-elevation-600);
+  word-break: break-word;
+}
+
+.tw-account-menu__badge {
+  align-self: flex-start;
+  margin-top: 0.25rem;
+}
+
+.tw-account-menu__divider {
+  height: 1px;
+  margin: 0.3rem 0;
+  background: var(--theme-elevation-150);
+}
+
+.tw-account-menu__item {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  padding: 0.5rem 0.65rem;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--theme-text);
+  font-family: var(--tw-font-body);
+  font-size: 0.82rem;
+  font-weight: 500;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.tw-account-menu__item:hover,
+.tw-account-menu__item:focus-visible {
+  background: var(--theme-elevation-100);
+  outline: none;
+}
+
+.tw-account-menu__item--danger {
+  color: #f87171;
+}
+
+.tw-account-menu__item--danger:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+/* My Account Page */
+.tw-account-page {
+  padding-top: 1rem;
+  padding-bottom: 2.5rem;
+}
+
+.tw-account-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  padding-bottom: 1.25rem;
+  margin-bottom: 1.5rem;
+  border-bottom: 1px solid var(--theme-elevation-150);
+}
+
+.tw-account-header__title {
+  margin: 0.3rem 0 0.25rem;
+  font-family: var(--tw-font-display);
+  font-size: 1.65rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.tw-account-header__subtitle {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--theme-elevation-650);
+}
+
+.tw-account-back-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--theme-elevation-200);
+  border-radius: 6px;
+  background: var(--theme-elevation-50);
+  color: var(--theme-text);
+  font-size: 0.82rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition: border-color 140ms ease;
+}
+
+.tw-account-back-link:hover,
+.tw-account-back-link:focus-visible {
+  border-color: rgba(12, 192, 253, 0.55);
+  outline: none;
+}
+
+.tw-account-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.tw-account-card {
+  padding: 1.35rem;
+  border: 1px solid var(--theme-elevation-150);
+  border-radius: 8px;
+  background: var(--theme-elevation-50);
+}
+
+.tw-account-card__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-bottom: 1.15rem;
+}
+
+.tw-account-card__title {
+  margin: 0 0 0.25rem;
+  font-family: var(--tw-font-display);
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.tw-account-card__subtitle {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--theme-elevation-650);
+  line-height: 1.45;
+}
+
+.tw-account-meta {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  border-top: 1px solid var(--theme-elevation-150);
+}
+
+.tw-account-meta__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0.65rem 0;
+  border-bottom: 1px solid var(--theme-elevation-100);
+  font-size: 0.85rem;
+}
+
+.tw-account-meta__row dt {
+  color: var(--theme-elevation-600);
+  font-weight: 500;
+}
+
+.tw-account-meta__row dd {
+  margin: 0;
+  font-weight: 500;
+  text-align: right;
+  word-break: break-word;
+}
+
+.tw-account-permissions {
+  margin-top: 1rem;
+}
+
+.tw-account-permissions__label {
+  display: block;
+  margin-bottom: 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--theme-elevation-600);
+}
+
+.tw-account-permissions__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tw-account-permissions__item {
+  padding: 0.28rem 0.55rem;
+  border: 1px solid var(--theme-elevation-150);
+  border-radius: 5px;
+  background: var(--theme-elevation-0);
+  font-size: 0.76rem;
+}
+
+.tw-account-alert {
+  padding: 0.75rem 0.9rem;
+  margin-bottom: 1rem;
+  border-radius: 6px;
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+.tw-account-alert--success {
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  background: rgba(16, 185, 129, 0.12);
+  color: #34d399;
+}
+
+.tw-account-alert--error {
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  background: rgba(248, 113, 113, 0.12);
+  color: #fca5a5;
+}
+
+.tw-account-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.tw-account-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.tw-account-field__label {
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.tw-account-field__input {
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--theme-elevation-200);
+  border-radius: 6px;
+  background: var(--theme-elevation-0);
+  color: var(--theme-text);
+  font-family: var(--tw-font-body);
+  font-size: 0.88rem;
+}
+
+.tw-account-field__input:focus {
+  border-color: #0cc0fd;
+  outline: 2px solid rgba(12, 192, 253, 0.25);
+  outline-offset: 1px;
+}
+
+.tw-account-field__hint {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--theme-elevation-600);
+}
+
+.tw-account-form__controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.35rem;
+}
+
+.tw-account-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.tw-account-submit {
+  padding: 0.62rem 1.15rem;
+  border: 1px solid rgba(12, 192, 253, 0.55);
+  border-radius: 6px;
+  background: rgba(12, 192, 253, 0.14);
+  color: #0cc0fd;
+  font-family: var(--tw-font-body);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+.tw-account-submit:hover:not(:disabled),
+.tw-account-submit:focus-visible:not(:disabled) {
+  background: rgba(12, 192, 253, 0.24);
+  border-color: #0cc0fd;
+  outline: none;
+}
+
+.tw-account-submit:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+@media (max-width: 720px) {
+  .tw-account-menu__identity {
+    display: none;
+  }
+
+  .tw-account-meta__row {
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+
+  .tw-account-meta__row dd {
+    text-align: left;
+  }
+}

@@ -1,0 +1,398 @@
+@import "tailwindcss";
+
+@theme {
+  /* Brand Surface Colors */
+  --color-canvas: #08090B;
+  --color-surface: #15171C;
+  --color-surface-hover: #1E222A;
+  --color-surface-elevated: #1A1D24;
+
+  /* Brand Accent Colors */
+  --color-cyan: #0CC0FD;
+  --color-cyan-hover: #38CDFE;
+  --color-cyan-muted: rgba(12, 192, 253, 0.12);
+  --color-cyan-glow: rgba(12, 192, 253, 0.35);
+
+  --color-violet: #3B0A6B;
+  --color-violet-muted: rgba(59, 10, 107, 0.35);
+
+  /* Typography Colors */
+  --color-primary-text: #FFFFFF;
+  --color-secondary-text: #A5ABB4;
+  --color-tertiary-text: #6C727D;
+
+  /* Borders & Dividers */
+  --color-border-subtle: rgba(255, 255, 255, 0.08);
+  --color-border-hover: rgba(255, 255, 255, 0.18);
+  --color-border-active: rgba(12, 192, 253, 0.5);
+
+  /* Font Families */
+  --font-display: var(--font-space-grotesk), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-body: var(--font-inter), var(--font-plus-jakarta), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-editorial: var(--font-instrument-serif), Georgia, serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Radii */
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-full: 9999px;
+
+  /* Transitions */
+  --duration-fast: 150ms;
+  --duration-normal: 250ms;
+  --duration-slow: 400ms;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Base Body Styles */
+html {
+  color-scheme: dark;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  background-color: var(--color-canvas);
+  color: var(--color-primary-text);
+  font-family: var(--font-body);
+  min-height: 100vh;
+  overflow-x: clip;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Custom Selection */
+::selection {
+  background-color: rgba(12, 192, 253, 0.3);
+  color: #FFFFFF;
+}
+
+/* Focus States (WCAG Compliant) */
+:focus-visible {
+  outline: 2px solid var(--color-cyan);
+  outline-offset: 3px;
+}
+
+button[aria-controls="mobile-navigation-drawer"],
+button[aria-controls="mobile-navigation-drawer"]:focus,
+button[aria-controls="mobile-navigation-drawer"]:focus-visible,
+button[aria-controls="mobile-navigation-drawer"]:active {
+  outline: none !important;
+  outline-offset: 0 !important;
+  box-shadow: none !important;
+  -webkit-tap-highlight-color: transparent !important;
+}
+
+/* Minimal Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--color-canvas);
+}
+
+::-webkit-scrollbar-thumb {
+  background: #1E222A;
+  border-radius: 4px;
+  border: 2px solid var(--color-canvas);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #2A303C;
+}
+
+/* Reduced Motion Safety */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Layer Utilities */
+@utility container-custom {
+  width: 100%;
+  margin-inline: auto;
+  padding-inline: 1.5rem;
+  max-width: 1280px;
+
+  @media (min-width: 1024px) {
+    padding-inline: 3rem;
+  }
+}
+
+@utility container-narrow {
+  width: 100%;
+  margin-inline: auto;
+  padding-inline: 1.5rem;
+  max-width: 960px;
+
+  @media (min-width: 1024px) {
+    padding-inline: 2rem;
+  }
+}
+
+@utility container-wide {
+  width: 100%;
+  margin-inline: auto;
+  padding-inline: 1.5rem;
+  max-width: 1600px;
+
+  @media (min-width: 1024px) {
+    padding-inline: 4rem;
+  }
+  @media (min-width: 1536px) {
+    padding-inline: 6rem;
+  }
+}
+
+@utility container-fluid {
+  width: 100%;
+  margin-inline: auto;
+  padding-inline: 1.5rem;
+
+  @media (min-width: 640px) {
+    padding-inline: 2.5rem;
+  }
+  @media (min-width: 1024px) {
+    padding-inline: 4rem;
+  }
+  @media (min-width: 1536px) {
+    padding-inline: 6rem;
+  }
+  @media (min-width: 1920px) {
+    padding-inline: 8rem;
+  }
+}
+
+/* Defer off-screen section rendering work until close to viewport (Modern Web Guidance) */
+.content-deferred {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 800px;
+}
+
+@utility glass-panel {
+  transform: translateZ(0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  background: rgba(16, 21, 27, 0.65);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37), inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
+}
+
+@utility glass-panel-interactive {
+  transform: translateZ(0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  background: rgba(16, 21, 27, 0.55);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37), inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
+  transition: all var(--duration-normal) var(--ease-out-expo);
+
+  &:hover {
+    background: rgba(21, 28, 36, 0.75);
+    border-color: rgba(12, 192, 253, 0.35);
+    box-shadow: 0 12px 40px 0 rgba(0, 0, 0, 0.45), inset 0 1px 0 0 rgba(255, 255, 255, 0.12), 0 0 24px 0 rgba(12, 192, 253, 0.1);
+  }
+}
+
+/* ─── GLOBAL LIQUID GLASS DESIGN SYSTEM ────────────────────────── */
+
+/* Subtle Glass: Navigation, compact floating controls, minimal depth */
+@utility liquid-glass-subtle {
+  transform: translateZ(0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  background: rgba(16, 21, 27, 0.58);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow:
+    0 10px 28px -6px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.12);
+}
+
+/* Standard Liquid Glass: Feature panels, interactive cards, content surfaces */
+@utility liquid-glass {
+  transform: translateZ(0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  background: linear-gradient(
+    180deg,
+    rgba(22, 29, 38, 0.76) 0%,
+    rgba(16, 21, 27, 0.68) 50%,
+    rgba(12, 15, 20, 0.72) 100%
+  );
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow:
+    0 20px 50px -12px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.18),
+    inset 0 -1px 0 0 rgba(0, 0, 0, 0.45);
+}
+
+/* Interactive Standard Liquid Glass: Responsive hover states with cyan edge reflection */
+@utility liquid-glass-interactive {
+  transform: translateZ(0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  background: linear-gradient(
+    180deg,
+    rgba(22, 29, 38, 0.72) 0%,
+    rgba(16, 21, 27, 0.62) 50%,
+    rgba(12, 15, 20, 0.68) 100%
+  );
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow:
+    0 16px 40px -10px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.16),
+    inset 0 -1px 0 0 rgba(0, 0, 0, 0.4);
+  transition:
+    background 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+
+  &:hover {
+    background: linear-gradient(
+      180deg,
+      rgba(26, 35, 46, 0.85) 0%,
+      rgba(20, 26, 34, 0.76) 50%,
+      rgba(14, 18, 24, 0.82) 100%
+    );
+    border-color: rgba(12, 192, 253, 0.42);
+    box-shadow:
+      0 24px 60px -12px rgba(0, 0, 0, 0.75),
+      0 0 32px -4px rgba(12, 192, 253, 0.16),
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.24),
+      inset 0 -1px 0 0 rgba(12, 192, 253, 0.18);
+    transform: translateY(-2px);
+  }
+}
+
+/* Premium Liquid Glass: Featured CTAs, high-priority enclosures, multi-layered depth */
+@utility liquid-glass-premium {
+  background: linear-gradient(
+    180deg,
+    rgba(24, 33, 44, 0.84) 0%,
+    rgba(16, 21, 28, 0.72) 45%,
+    rgba(10, 13, 18, 0.86) 100%
+  );
+  backdrop-filter: blur(32px) saturate(200%);
+  -webkit-backdrop-filter: blur(32px) saturate(200%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 32px 80px -16px rgba(0, 0, 0, 0.85),
+    0 0 44px -8px rgba(12, 192, 253, 0.18),
+    inset 0 1px 1px 0 rgba(255, 255, 255, 0.26),
+    inset 0 -1px 0 0 rgba(12, 192, 253, 0.20);
+  position: relative;
+}
+
+/* Cyan Accent Glass: Highlight tags, pills, brand-accented glass surfaces */
+@utility liquid-glass-cyan {
+  background: linear-gradient(
+    180deg,
+    rgba(12, 192, 253, 0.08) 0%,
+    rgba(8, 126, 170, 0.04) 100%
+  );
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid rgba(12, 192, 253, 0.28);
+  box-shadow:
+    0 16px 40px -10px rgba(0, 0, 0, 0.6),
+    0 0 24px -4px rgba(12, 192, 253, 0.18),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.20);
+}
+
+/* ─── ACCORDION ANIMATION (MODERN WEB GUIDANCE) ──────────────────── */
+details.liquid-accordion::details-content {
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  contain: layout;
+}
+
+details.liquid-accordion:not([open])::details-content {
+  block-size: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  details.liquid-accordion::details-content {
+    transition: block-size 0.3s ease-in-out, content-visibility 0.3s ease-in-out, display 0.3s ease-in-out;
+    transition-behavior: allow-discrete;
+  }
+}
+
+@utility surface-card {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  transition: border-color var(--duration-normal) var(--ease-out-expo),
+              background-color var(--duration-normal) var(--ease-out-expo);
+
+  &:hover {
+    border-color: var(--color-border-hover);
+    background-color: var(--color-surface-hover);
+  }
+}
+
+/* Suppress duplicate footer CTA banner when dedicated #project-enquiry section is present on page */
+body:has(#project-enquiry) footer section[aria-labelledby="footer-cta-heading"] {
+  display: none;
+}
+
+/* ─── 3D FLIP CARD SYSTEM (LIQUID GLASS SERVICE CARDS) ──────────────────── */
+.flip-card-perspective {
+  perspective: 1200px;
+}
+
+.flip-card-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.65s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.flip-card-perspective:hover .flip-card-inner,
+.flip-card-perspective:focus-within .flip-card-inner,
+.flip-card-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.flip-card-front,
+.flip-card-back {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: var(--radius-xl, 24px);
+  overflow: hidden;
+}
+
+.flip-card-back {
+  transform: rotateY(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flip-card-inner {
+    transition: none !important;
+  }
+}

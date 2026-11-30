@@ -1,0 +1,709 @@
+import { siteConfig, type SiteConfig } from "../../config/site";
+import {
+  BLOG_CATEGORIES,
+  type BlogArticle,
+  type BlogArticleSection,
+  type BlogCategory,
+} from "../../data/blog";
+import { type ServiceCategory } from "../../data/navigation";
+import { SERVICES_DATA, type ServiceItemData } from "../../data/services";
+import type {
+  CmsBlogCategory,
+  CmsBlogPost,
+  CmsLexicalNode,
+  CmsLexicalState,
+  CmsMedia,
+  CmsSeo,
+  CmsService,
+  CmsWebsiteSettings,
+} from "./schemas";
+
+export interface CmsMappedService extends ServiceItemData {
+  cmsSeo?: CmsSeo | null;
+  fullDescriptionLexical?: CmsLexicalState | null;
+}
+
+export interface CmsMappedBlogArticle extends BlogArticle {
+  lexicalContent?: CmsLexicalState | null;
+  seoMeta?: CmsSeo | null;
+  tags?: string[];
+}
+
+export interface CmsBlogCategoryItem {
+  name: string;
+  slug: string;
+  description: string | null;
+  sortOrder: number;
+}
+
+export interface CmsMappedSiteConfig extends SiteConfig {
+  logoUrl: string;
+  logoAlt: string;
+  faviconUrl: string;
+  footerText: string | null;
+  defaultSeoTitle: string;
+  defaultSeoDescription: string;
+  defaultOgImageUrl: string | null;
+}
+
+const DEFAULT_CAPABILITIES_COPY = {
+  eyebrow: "OUR SOLUTION",
+  heading: "Connected capabilities engineered for measurable business growth.",
+  description:
+    "Structured systems combining strategy, creative craft, and accountable execution.",
+};
+
+const DEFAULT_DELIVERABLES_COPY = {
+  eyebrow: "WHAT WE DELIVER",
+  heading: "Concrete, verifiable assets delivered across your engagement.",
+  description:
+    "Every engagement produces durable documentation, tracking clarity, and assets owned by your team.",
+};
+
+const SOCIAL_LABEL_MAP: Record<string, string> = {
+  linkedin: "LinkedIn",
+  x: "X",
+  github: "GitHub",
+  instagram: "Instagram",
+  youtube: "YouTube",
+  facebook: "Facebook",
+};
+
+const BLOG_CATEGORY_ALLOWLIST = new Set<string>(
+  BLOG_CATEGORIES.filter((c) => c !== "All Articles")
+);
+
+function nonEmpty(value: string | null | undefined): string | undefined {
+  if (typeof value !== "string") {
+    return undefined;
+  }
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+function normalizeServiceCategory(
+  value: string | null | undefined
+): ServiceItemData["category"] {
+  if (
+    value === "Growth & Performance" ||
+    value === "Creative & Engineering" ||
+    value === "Automation & Lifecycle"
+  ) {
+    return value;
+  }
+  return "Growth & Performance";
+}
+
+function normalizeBlogCategory(
+  value: string | null | undefined
+): BlogArticle["category"] {
+  if (value && BLOG_CATEGORY_ALLOWLIST.has(value)) {
+    return value as BlogArticle["category"];
+  }
+  return "Digital Marketing";
+}
+
+function normalizePhoneLink(rawPhone: string | null | undefined): string {
+  const digits = (rawPhone || "").replace(/[^\d+]/g, "");
+  if (!digits) {
+    return siteConfig.contact.phoneLink;
+  }
+  if (digits.startsWith("+")) {
+    return `tel:${digits}`;
+  }
+  if (digits.length === 10) {
+    return `tel:+91${digits}`;
+  }
+  return `tel:+${digits}`;
+}
+
+/**
+ * Formats an ISO date string into deterministic UTC display formatting (`November 15, 2026`).
+ */
+export function formatCmsDateUtc(isoDate: string | null | undefined): string {
+  if (!isoDate) {
+    return "";
+  }
+  const parsed = new Date(isoDate);
+  if (Number.isNaN(parsed.getTime())) {
+    return "";
+  }
+  return new Intl.DateTimeFormat("en-US", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(parsed);
+}
+
+/**
+ * Resolves a Payload Media relation or URL string into a clean HTTP/HTTPS or local path URL.
+ */
+export function resolveCmsMediaUrl(
+  media: string | CmsMedia | null | undefined,
+  cmsOrigin: string,
+  fallbackPath = ""
+): string {
+  if (!media || typeof media === "string") {
+    return fallbackPath;
+  }
+
+  const candidate = nonEmpty(media.url) ?? nonEmpty(media.sourcePath);
+  if (!candidate) {
+    return fallbackPath;
+  }
+
+  if (candidate.startsWith("http://") || candidate.startsWith("https://")) {
+    return candidate;
+  }
+
+  if (candidate.startsWith("/api/media/")) {
+    return `${cmsOrigin.replace(/\/+$/, "")}${candidate}`;
+  }
+
+  if (candidate.startsWith("/")) {
+    return candidate;
+  }
+
+  return fallbackPath;
+}
+
+function extractPlainTextFromLexicalNode(node: CmsLexicalNode): string {
+  if (node.type === "text" && typeof node.text === "string") {
+    return node.text;
+  }
+  if (!Array.isArray(node.children)) {
+    return "";
+  }
+  return node.children.map(extractPlainTextFromLexicalNode).join("");
+}
+
+/**
+ * Derives fallback flat sections from Lexical AST so legacy-shaped BlogArticle consumers keep working.
+ */
+function extractLegacySectionsFromLexical(
+  lexical: CmsLexicalState | null | undefined
+): { introduction: string; sections: BlogArticleSection[] } {
+  const nodes = lexical?.root?.children;
+  if (!Array.isArray(nodes) || nodes.length === 0) {
+    return { introduction: "", sections: [] };
+  }
+
+  const introParagraphs: string[] = [];
+  const sections: BlogArticleSection[] = [];
+  let currentSection: BlogArticleSection | null = null;
+  let pendingAnchorId: string | null = null;
+
+  for (const node of nodes) {
+    if (node.type === "block" && node.fields?.blockType === "sectionAnchor") {
+      const rawId =
+        typeof node.fields.anchorId === "string" ? node.fields.anchorId : "";
+      if (rawId) {
+        pendingAnchorId = rawId;
+      }
+      continue;
+    }
+
+    if (node.type === "heading" && node.tag === "h2") {
+      const headingText = extractPlainTextFromLexicalNode(node).trim();
+      const id =
+        pendingAnchorId ||
+        headingText
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-+|-+$/g, "") ||
+        `section-${sections.length + 1}`;
+      pendingAnchorId = null;
+      currentSection = {
+        id,
+        heading: headingText,
+        paragraphs: [],
+      };
+      sections.push(currentSection);
+      continue;
+    }
+
+    if (!currentSection) {
+      if (node.type === "paragraph") {
+        const text = extractPlainTextFromLexicalNode(node).trim();
+        if (text) {
+          introParagraphs.push(text);
+        }
+      }
+      continue;
+    }
+
+    if (node.type === "paragraph") {
+      const text = extractPlainTextFromLexicalNode(node).trim();
+      if (text) {
+        currentSection.paragraphs.push(text);
+      }
+    } else if (node.type === "quote") {
+      const text = extractPlainTextFromLexicalNode(node).trim();
+      if (text) {
+        currentSection.quote = text;
+      }
+    } else if (node.type === "list" && Array.isArray(node.children)) {
+      const items = node.children
+        .map((item) => extractPlainTextFromLexicalNode(item).trim())
+        .filter(Boolean);
+      if (items.length > 0) {
+        currentSection.bulletPoints = [
+          ...(currentSection.bulletPoints ?? []),
+          ...items,
+        ];
+      }
+    } else if (node.type === "block" && node.fields?.blockType === "callout") {
+      const body =
+        typeof node.fields.body === "string" ? node.fields.body.trim() : "";
+      if (body) {
+        currentSection.keyTakeaway = body;
+      }
+    }
+  }
+
+  return {
+    introduction: introParagraphs.join(" "),
+    sections,
+  };
+}
+
+/**
+ * Maps a Payload `services` document to `CmsMappedService` (`ServiceItemData` compatible),
+ * filling missing `capabilitiesSection` / `deliverablesSection` headers safely.
+ */
+export function mapCmsServiceToServiceItem(
+  doc: CmsService,
+  allServicesLookup?: Map<string, CmsService>
+): CmsMappedService {
+  const staticFallback = SERVICES_DATA[doc.slug];
+
+  const capabilitiesFallback = {
+    eyebrow:
+      staticFallback?.solution.eyebrow ?? DEFAULT_CAPABILITIES_COPY.eyebrow,
+    heading:
+      staticFallback?.solution.heading ??
+      `${doc.title}: Core Capabilities`,
+    description:
+      staticFallback?.solution.description ??
+      DEFAULT_CAPABILITIES_COPY.description,
+  };
+
+  const deliverablesFallback = {
+    eyebrow:
+      staticFallback?.deliverables.eyebrow ??
+      DEFAULT_DELIVERABLES_COPY.eyebrow,
+    heading:
+      staticFallback?.deliverables.heading ??
+      DEFAULT_DELIVERABLES_COPY.heading,
+    description:
+      staticFallback?.deliverables.description ??
+      DEFAULT_DELIVERABLES_COPY.description,
+  };
+
+  const resolvedRelatedServices = (doc.relatedServices ?? [])
+    .map((rel) => {
+      if (typeof rel === "string") {
+        const matched = allServicesLookup?.get(rel);
+        if (!matched) {
+          return null;
+        }
+        return {
+          slug: matched.slug,
+          title: matched.title,
+          category: matched.category || "Growth & Performance",
+          description: matched.shortDescription,
+        };
+      }
+      return {
+        slug: rel.slug,
+        title: rel.title,
+        category: rel.category || "Growth & Performance",
+        description: rel.shortDescription || "",
+      };
+    })
+    .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
+
+  return {
+    slug: doc.slug,
+    category: normalizeServiceCategory(doc.category),
+    categoryNumber: doc.categoryNumber || "01",
+    serviceNumber: doc.serviceNumber || "01",
+    title: doc.title,
+    shortTitle: doc.shortTitle || doc.title,
+    positioningStatement: doc.shortDescription,
+    heroSupportingCopy:
+      nonEmpty(doc.heroSupportingCopy) ?? doc.shortDescription,
+    heroCapabilities: (doc.heroCapabilities ?? [])
+      .map((item) => item.capability)
+      .filter(Boolean),
+    visualIdentity: {
+      accentColor: nonEmpty(doc.visualIdentity?.accentColor) ?? "#0CC0FD",
+      ambientGlow:
+        nonEmpty(doc.visualIdentity?.ambientGlow) ??
+        "rgba(12, 192, 253, 0.15)",
+      iconType: nonEmpty(doc.icon) ?? "Layers",
+      diagramType: doc.visualIdentity?.diagramType ?? "funnel",
+    },
+    businessChallenges: {
+      eyebrow:
+        nonEmpty(doc.challengesSection?.eyebrow) ?? "THE BUSINESS CHALLENGE",
+      heading:
+        nonEmpty(doc.challengesSection?.heading) ??
+        staticFallback?.businessChallenges.heading ??
+        `Key operational challenges solved by ${doc.title}`,
+      description:
+        nonEmpty(doc.challengesSection?.description) ??
+        staticFallback?.businessChallenges.description ??
+        doc.shortDescription,
+      challenges: (doc.challenges ?? []).map((item) => ({
+        title: item.title,
+        description: item.description,
+        symptom: item.symptom,
+      })),
+    },
+    solution: {
+      eyebrow:
+        nonEmpty(doc.capabilitiesSection?.eyebrow) ??
+        capabilitiesFallback.eyebrow,
+      heading:
+        nonEmpty(doc.capabilitiesSection?.heading) ??
+        capabilitiesFallback.heading,
+      description:
+        nonEmpty(doc.capabilitiesSection?.description) ??
+        capabilitiesFallback.description,
+      capabilities: (doc.features ?? []).map((item) => ({
+        title: item.title,
+        description: item.description,
+        tags: (item.tags ?? []).map((t) => t.tag).filter(Boolean),
+      })),
+    },
+    deliverables: {
+      eyebrow:
+        nonEmpty(doc.deliverablesSection?.eyebrow) ??
+        deliverablesFallback.eyebrow,
+      heading:
+        nonEmpty(doc.deliverablesSection?.heading) ??
+        deliverablesFallback.heading,
+      description:
+        nonEmpty(doc.deliverablesSection?.description) ??
+        deliverablesFallback.description,
+      items: (doc.deliverables ?? []).map((item) => ({
+        title: item.title,
+        category: item.category || "Core Deliverable",
+        description: item.description,
+        format: item.format || "Production Asset",
+        items: (item.items ?? []).map((sub) => sub.item).filter(Boolean),
+      })),
+    },
+    approach: {
+      eyebrow: nonEmpty(doc.approachSection?.eyebrow) ?? "OUR APPROACH",
+      heading:
+        nonEmpty(doc.approachSection?.heading) ??
+        staticFallback?.approach.heading ??
+        "How we execute with precision.",
+      description:
+        nonEmpty(doc.approachSection?.description) ??
+        staticFallback?.approach.description ??
+        "",
+      steps: (doc.processSteps ?? []).map((step) => ({
+        step: step.stepNumber,
+        title: step.title,
+        tagline: step.tagline || "",
+        description: step.description,
+        outcome: step.outcome || "",
+      })),
+    },
+    whyTalentwave: {
+      eyebrow: nonEmpty(doc.whySection?.eyebrow) ?? "WHY TALENTWAVE",
+      heading:
+        nonEmpty(doc.whySection?.heading) ??
+        staticFallback?.whyTalentwave.heading ??
+        `Built for ${doc.title} advantage.`,
+      description:
+        nonEmpty(doc.whySection?.description) ??
+        staticFallback?.whyTalentwave.description ??
+        "",
+      reasons: (doc.benefits ?? []).map((benefit) => ({
+        title: benefit.title,
+        description: benefit.description,
+        practicalValue: benefit.practicalValue || "",
+      })),
+    },
+    faqs: {
+      eyebrow: nonEmpty(doc.faqsSection?.eyebrow) ?? "FREQUENT QUESTIONS",
+      heading:
+        nonEmpty(doc.faqsSection?.heading) ??
+        staticFallback?.faqs.heading ??
+        `${doc.title} FAQs`,
+      items: (doc.faqs ?? []).map((faq) => ({
+        question: faq.question,
+        answer: faq.answer,
+      })),
+    },
+    seo: {
+      title:
+        nonEmpty(doc.seo?.seoTitle) ?? `${doc.title} — Talentwave Digital`,
+      description:
+        nonEmpty(doc.seo?.metaDescription) ??
+        nonEmpty(doc.heroSupportingCopy) ??
+        doc.shortDescription,
+      keywords: (doc.seo?.seoKeywords ?? [])
+        .map((k) => k.keyword)
+        .filter(Boolean),
+    },
+    relatedServices: resolvedRelatedServices,
+    cmsSeo: doc.seo ?? null,
+    fullDescriptionLexical: doc.fullDescription ?? null,
+  };
+}
+
+/**
+ * Groups mapped services into the 3 navigation pillars (`Growth & Performance`, `Creative & Engineering`, `Automation & Lifecycle`).
+ */
+export function buildServiceCategoriesFromCms(
+  services: CmsMappedService[]
+): ServiceCategory[] {
+  const orderedCategories: ServiceItemData["category"][] = [
+    "Growth & Performance",
+    "Creative & Engineering",
+    "Automation & Lifecycle",
+  ];
+
+  const grouped = new Map<ServiceItemData["category"], ServiceItemData[]>();
+  for (const cat of orderedCategories) {
+    grouped.set(cat, []);
+  }
+  for (const svc of services) {
+    const list = grouped.get(svc.category) ?? [];
+    list.push(svc);
+    grouped.set(svc.category, list);
+  }
+
+  return orderedCategories
+    .map((category) => ({
+      category,
+      items: (grouped.get(category) ?? []).map((svc) => ({
+        title: svc.title,
+        href: `/services/${svc.slug}`,
+        description: svc.positioningStatement,
+        ...(svc.slug === "web-development" ? { badge: "Core" } : {}),
+        ...(svc.slug === "ai-workflow-automation" ? { badge: "New" } : {}),
+      })),
+    }))
+    .filter((group) => group.items.length > 0);
+}
+
+/**
+ * Maps a Payload `blog-posts` document into `CmsMappedBlogArticle` (`BlogArticle` compatible).
+ */
+export function mapCmsBlogPostToArticle(
+  doc: CmsBlogPost,
+  cmsOrigin: string,
+  allPostsLookup?: Map<string, CmsBlogPost>,
+  allCategoriesLookup?: Map<string, CmsBlogCategory>
+): CmsMappedBlogArticle {
+  const categoryName =
+    typeof doc.category === "string"
+      ? allCategoriesLookup?.get(doc.category)?.name
+      : doc.category.name;
+
+  const readingMinutes =
+    typeof doc.readingTime === "number" && doc.readingTime > 0
+      ? Math.round(doc.readingTime)
+      : 5;
+
+  const isPublished =
+    doc.editorialStatus === "published" && doc._status !== "draft";
+
+  const publishedAtIso = doc.publishedAt || doc.createdAt || "";
+  const updatedAtIso = doc.updatedAt || undefined;
+
+  const tableOfContents = (doc.tableOfContents ?? []).map((item) => ({
+    id: item.anchorId,
+    label: item.label,
+  }));
+
+  const derived = extractLegacySectionsFromLexical(doc.content);
+
+  const relatedSlugs = (doc.relatedPosts ?? [])
+    .map((rel) => {
+      if (typeof rel === "string") {
+        const matched = allPostsLookup?.get(rel);
+        if (
+          !matched ||
+          matched.editorialStatus !== "published" ||
+          matched._status === "draft"
+        ) {
+          return null;
+        }
+        return matched.slug;
+      }
+      if (
+        (rel.editorialStatus !== undefined &&
+          rel.editorialStatus !== "published") ||
+        rel._status === "draft"
+      ) {
+        return null;
+      }
+      return rel.slug;
+    })
+    .filter((slug): slug is string => Boolean(slug));
+
+  const coverImageMedia =
+    typeof doc.featuredImage === "object" ? doc.featuredImage : null;
+
+  return {
+    slug: doc.slug,
+    title: doc.title,
+    excerpt: doc.excerpt,
+    category: normalizeBlogCategory(categoryName),
+    author: {
+      name: nonEmpty(doc.authorDisplayName) ?? "Talentwave Editorial Team",
+      role: nonEmpty(doc.authorRole),
+    },
+    publishedAt: publishedAtIso,
+    publishedAtFormatted: formatCmsDateUtc(publishedAtIso),
+    updatedAt: updatedAtIso,
+    updatedAtFormatted: updatedAtIso ? formatCmsDateUtc(updatedAtIso) : undefined,
+    readingTime: `${readingMinutes} min read`,
+    coverImage: resolveCmsMediaUrl(
+      doc.featuredImage,
+      cmsOrigin,
+      "/images/hero-fallback/stage-0-sculpture.webp"
+    ),
+    coverImageAlt: nonEmpty(coverImageMedia?.altText) ?? doc.title,
+    featured: doc.featured === true,
+    isPublished,
+    isDraft: !isPublished,
+    introduction: derived.introduction || doc.excerpt,
+    tableOfContents,
+    sections: derived.sections,
+    relatedSlugs,
+    lexicalContent: doc.content ?? null,
+    seoMeta: doc.seo ?? null,
+    tags: (doc.tags ?? []).map((t) => t.tag).filter(Boolean),
+  };
+}
+
+/**
+ * Maps Payload `blog-categories` docs into ordered UI tabs (`"All Articles"` + sorted CMS categories).
+ */
+export function mapCmsCategoriesToFilterTabs(
+  categories: CmsBlogCategory[]
+): {
+  filterLabels: BlogCategory[];
+  items: CmsBlogCategoryItem[];
+} {
+  const sorted = [...categories].sort(
+    (a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0)
+  );
+  const labels: string[] = ["All Articles"];
+  for (const cat of sorted) {
+    if (!labels.includes(cat.name)) {
+      labels.push(cat.name);
+    }
+  }
+
+  return {
+    filterLabels: labels as BlogCategory[],
+    items: sorted.map((cat) => ({
+      name: cat.name,
+      slug: cat.slug,
+      description: cat.description ?? null,
+      sortOrder: cat.sortOrder ?? 0,
+    })),
+  };
+}
+
+/**
+ * Maps Payload `website-settings` global into `CmsMappedSiteConfig` (`SiteConfig` compatible).
+ */
+export function mapCmsWebsiteSettingsToSiteConfig(
+  doc: CmsWebsiteSettings,
+  cmsOrigin: string
+): CmsMappedSiteConfig {
+  const name = nonEmpty(doc.websiteName) ?? siteConfig.name;
+  const email = nonEmpty(doc.contactEmail) ?? siteConfig.contact.email;
+  const phoneDisplay = nonEmpty(doc.phoneNumber) ?? siteConfig.contact.phoneDisplay;
+  const rawPhone = nonEmpty(doc.rawPhoneNumber) ?? siteConfig.contact.phone;
+  const address = nonEmpty(doc.address) ?? siteConfig.contact.address;
+  const mapsUrl = nonEmpty(doc.mapsUrl) ?? siteConfig.contact.mapsUrl;
+
+  const mappedSocial = (doc.socialLinks ?? []).map((item) => ({
+    label: SOCIAL_LABEL_MAP[item.platform] ?? item.platform,
+    href: item.url,
+    isVerified: item.isVerified !== false,
+  }));
+
+  const mappedLegal = (doc.legalLinks ?? []).map((item) => ({
+    label: item.label,
+    href: item.href,
+  }));
+
+  const logoUrl = resolveCmsMediaUrl(doc.logo, cmsOrigin, "/images/logo.png");
+  const logoAlt =
+    (typeof doc.logo === "object" && doc.logo
+      ? nonEmpty(doc.logo.altText)
+      : undefined) ?? `${name} Logo`;
+  const faviconUrl = resolveCmsMediaUrl(doc.favicon, cmsOrigin, "/icon.png");
+  const defaultOgImageUrl = resolveCmsMediaUrl(
+    doc.defaultOgImage,
+    cmsOrigin,
+    ""
+  );
+
+  return {
+    name,
+    shortName: nonEmpty(doc.shortName) ?? siteConfig.shortName,
+    tagline: nonEmpty(doc.tagline) ?? siteConfig.tagline,
+    description: nonEmpty(doc.siteDescription) ?? siteConfig.description,
+    url: nonEmpty(doc.siteUrl) ?? siteConfig.url,
+    availability: {
+      badgeText: nonEmpty(doc.availabilityBadge) ?? siteConfig.availability.badgeText,
+      intakeNotice:
+        nonEmpty(doc.availability?.intakeNotice) ??
+        siteConfig.availability.intakeNotice,
+      statusText:
+        nonEmpty(doc.availability?.statusText) ??
+        siteConfig.availability.statusText,
+      isAcceptingClients:
+        doc.availability?.isAcceptingClients ??
+        siteConfig.availability.isAcceptingClients,
+    },
+    studio: {
+      timezone: nonEmpty(doc.studio?.timezone) ?? siteConfig.studio.timezone,
+      timezoneLabel:
+        nonEmpty(doc.studio?.timezoneLabel) ?? siteConfig.studio.timezoneLabel,
+      address,
+      location: nonEmpty(doc.studio?.location) ?? address,
+      city: nonEmpty(doc.studio?.city) ?? siteConfig.studio.city,
+      mapsUrl,
+    },
+    contact: {
+      email,
+      emailLink: `mailto:${email}`,
+      phone: rawPhone,
+      phoneDisplay,
+      phoneLink: normalizePhoneLink(rawPhone),
+      address,
+      mapsUrl,
+      consultationUrl:
+        nonEmpty(doc.consultationUrl) ?? siteConfig.contact.consultationUrl,
+    },
+    social: mappedSocial.length > 0 ? mappedSocial : siteConfig.social,
+    legal: mappedLegal.length > 0 ? mappedLegal : siteConfig.legal,
+    logoUrl,
+    logoAlt,
+    faviconUrl,
+    footerText: nonEmpty(doc.footerText) ?? null,
+    defaultSeoTitle:
+      nonEmpty(doc.defaultSeoTitle) ??
+      `${name} — ${nonEmpty(doc.tagline) ?? siteConfig.tagline}`,
+    defaultSeoDescription:
+      nonEmpty(doc.defaultSeoDescription) ??
+      nonEmpty(doc.siteDescription) ??
+      siteConfig.description,
+    defaultOgImageUrl: defaultOgImageUrl || null,
+  };
+}
