@@ -102,7 +102,7 @@ export function createR2StoragePlugin(
     };
   }
 
-  return s3Storage({
+  const s3Plugin = s3Storage({
     enabled: env.R2_ENABLED,
     alwaysInsertFields: true,
     disableLocalStorage: env.R2_ENABLED,
@@ -118,4 +118,82 @@ export function createR2StoragePlugin(
       },
     },
   });
+
+  if (!env.R2_ENABLED) {
+    return s3Plugin;
+  }
+
+  // Payload's built-in string adminThumbnail reads originalDoc.sizes[name].url from the DB,
+  // which retains legacy `/api/media/file/...` paths and bypasses generateFileURL on R2 reads.
+  return async (incomingConfig) => {
+    const nextConfig = await s3Plugin(incomingConfig);
+    return {
+      ...nextConfig,
+      collections: (nextConfig.collections || []).map((collection) => {
+        if (
+          !Object.prototype.hasOwnProperty.call(
+            normalizedCollections,
+            collection.slug
+          ) ||
+          typeof collection.upload !== "object"
+        ) {
+          return collection;
+        }
+
+        const collOptions =
+          normalizedCollections[
+            collection.slug as keyof S3StorageOptions["collections"]
+          ];
+        const configuredPrefix =
+          collOptions &&
+          typeof collOptions === "object" &&
+          typeof collOptions.prefix === "string"
+            ? collOptions.prefix
+            : undefined;
+        const existingAdminThumbnail = collection.upload.adminThumbnail;
+        const sizeName =
+          typeof existingAdminThumbnail === "string"
+            ? existingAdminThumbnail
+            : "thumbnail";
+
+        return {
+          ...collection,
+          forceSelect: {
+            ...(typeof collection.forceSelect === "object" &&
+            collection.forceSelect !== null
+              ? collection.forceSelect
+              : {}),
+            prefix: true,
+          },
+          upload: {
+            ...collection.upload,
+            adminThumbnail:
+              typeof existingAdminThumbnail === "function"
+                ? existingAdminThumbnail
+                : ({ doc }) => {
+                    const sizes = doc?.sizes as
+                      | Record<string, { filename?: unknown } | undefined>
+                      | undefined;
+                    const thumbFilename = sizes?.[sizeName]?.filename;
+                    if (
+                      typeof thumbFilename !== "string" ||
+                      !thumbFilename.trim()
+                    ) {
+                      return null;
+                    }
+                    const prefix =
+                      typeof doc?.prefix === "string" && doc.prefix.trim()
+                        ? doc.prefix
+                        : configuredPrefix;
+                    return buildR2PublicFileUrl({
+                      filename: thumbFilename,
+                      prefix,
+                      publicBaseUrl: (envOverride ?? getEnv()).R2_PUBLIC_URL,
+                    });
+                  },
+          },
+        };
+      }),
+    };
+  };
 }

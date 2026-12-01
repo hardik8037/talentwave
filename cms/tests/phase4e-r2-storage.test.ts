@@ -247,6 +247,57 @@ describe("Talentwave CMS — Cloudflare R2 Storage Integration", () => {
         `https://media.talentwavedigital.com/media/${sizeFilename}`
       );
     }
+
+    assert.equal(
+      (mediaColl.forceSelect as Record<string, unknown> | undefined)?.prefix,
+      true
+    );
+
+    const thumbnailUrlField = collectionFields.find(
+      (f) => f.name === "thumbnailURL"
+    );
+    const thumbnailUrlHooks = thumbnailUrlField?.hooks?.afterRead ?? [];
+    assert.ok(
+      thumbnailUrlHooks.length >= 1,
+      "Expected afterRead hook on media.thumbnailURL"
+    );
+
+    let resolvedThumbnailUrl: string | null = "/api/media/file/stage-0-sculpture-400x300.webp";
+    for (const hook of thumbnailUrlHooks) {
+      resolvedThumbnailUrl = await hook({
+        data: sampleDoc,
+        originalDoc: {
+          ...sampleDoc,
+          sizes: {
+            thumbnail: {
+              filename: "stage-0-sculpture-400x300.webp",
+              url: "/api/media/file/stage-0-sculpture-400x300.webp",
+            },
+          },
+        },
+        value: resolvedThumbnailUrl,
+        req: { payload: { config: sanitized } },
+      });
+    }
+    assert.equal(
+      resolvedThumbnailUrl,
+      "https://media.talentwavedigital.com/media/stage-0-sculpture-400x300.webp"
+    );
+
+    let smallIconThumbnailUrl: string | null = null;
+    for (const hook of thumbnailUrlHooks) {
+      smallIconThumbnailUrl = await hook({
+        data: { filename: "icon.png", sizes: { thumbnail: { filename: null } } },
+        originalDoc: {
+          filename: "icon.png",
+          prefix: "media",
+          sizes: { thumbnail: { filename: null, url: null } },
+        },
+        value: smallIconThumbnailUrl,
+        req: { payload: { config: sanitized } },
+      });
+    }
+    assert.equal(smallIconThumbnailUrl, null);
   });
 
   test("5. Readiness summary exposes booleans only and never leaks R2 credentials or NEXT_PUBLIC_R2_* vars", async () => {
