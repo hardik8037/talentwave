@@ -16,7 +16,7 @@ import { WebsiteSettings } from "@/globals/WebsiteSettings";
 import { foundationEmailAdapter } from "@/lib/email/adapter";
 import { getEnv, resolveCorsOrigins } from "@/lib/env";
 import { cmsRichTextEditor } from "@/lib/lexical/editor";
-import { createR2StoragePlugin } from "@/lib/storage/r2";
+import { createR2StoragePlugin, generateR2FileURL } from "@/lib/storage/r2";
 
 const filename = fileURLToPath(import.meta.url);
 const dirname = path.dirname(filename);
@@ -76,6 +76,7 @@ function getPayloadConfigPromise(): Promise<SanitizedConfig> {
       createR2StoragePlugin({
         media: {
           prefix: "media",
+          generateFileURL: generateR2FileURL,
         },
       }),
     ],

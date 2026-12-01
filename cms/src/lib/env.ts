@@ -15,6 +15,17 @@ const postgresUrlSchema = z
     "PAYLOAD_DATABASE_URL must be a valid PostgreSQL connection URI."
   );
 
+const PLACEHOLDER_VALUE_PATTERN = /(REPLACE_WITH|^placeholder$|example\.r2\.cloudflarestorage\.com)/i;
+
+function isValidHttpsUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === "https:" && Boolean(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
 const r2SchemaFields = {
   R2_ENABLED: booleanString,
   R2_ACCOUNT_ID: z.string().trim().prefault(""),
@@ -80,22 +91,28 @@ const envSchema = z
             path: [key],
             message: `${key} is required when R2_ENABLED="true".`,
           });
+        } else if (PLACEHOLDER_VALUE_PATTERN.test(data[key])) {
+          ctx.addIssue({
+            code: "custom",
+            path: [key],
+            message: `${key} must not use a placeholder value when R2_ENABLED="true".`,
+          });
         }
       }
 
-      if (data.R2_ENDPOINT && !data.R2_ENDPOINT.startsWith("https://")) {
+      if (data.R2_ENDPOINT && !isValidHttpsUrl(data.R2_ENDPOINT)) {
         ctx.addIssue({
           code: "custom",
           path: ["R2_ENDPOINT"],
-          message: "R2_ENDPOINT must be an https:// S3 API endpoint.",
+          message: "R2_ENDPOINT must be a valid https:// S3 API endpoint.",
         });
       }
 
-      if (data.R2_PUBLIC_URL && !data.R2_PUBLIC_URL.startsWith("https://")) {
+      if (data.R2_PUBLIC_URL && !isValidHttpsUrl(data.R2_PUBLIC_URL)) {
         ctx.addIssue({
           code: "custom",
           path: ["R2_PUBLIC_URL"],
-          message: "R2_PUBLIC_URL must be an https:// custom domain URL.",
+          message: "R2_PUBLIC_URL must be a valid https:// custom domain URL.",
         });
       }
     }

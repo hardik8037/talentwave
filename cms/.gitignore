@@ -15,6 +15,7 @@ dist
 # environment variables
 .env
 .env.*
+.env.neon.local
 !.env.example
 
 # debug
