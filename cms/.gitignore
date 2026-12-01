@@ -16,6 +16,7 @@ dist
 .env
 .env.*
 .env.neon.local
+.env.r2.local
 !.env.example
 
 # debug

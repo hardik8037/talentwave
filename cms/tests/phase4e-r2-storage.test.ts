@@ -1,10 +1,18 @@
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { describe, test } from "node:test";
+import { HeadObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import { postgresAdapter } from "@payloadcms/db-postgres";
 import { buildConfig } from "payload";
 import sharp from "sharp";
+import {
+  executeR2MediaUpload,
+  resolveR2ObjectKey,
+  validateR2UploadConfig,
+  type MediaMigrationManifest,
+} from "../scripts/migrate-media-to-r2";
 import { Media } from "../src/collections/Media";
 import { parseEnv } from "../src/lib/env";
 import { cmsRichTextEditor } from "../src/lib/lexical/editor";
@@ -272,5 +280,154 @@ describe("Talentwave CMS — Cloudflare R2 Storage Integration", () => {
     );
     assert.equal(envExample.includes("NEXT_PUBLIC_R2_"), false);
     assert.ok(envExample.includes('R2_ENABLED="false"'));
+  });
+
+  test("6. R2 object key builder and credential validator enforce Payload storage-s3 layout and strict HTTPS config", () => {
+    assert.equal(resolveR2ObjectKey("media", "logo.png"), "media/logo.png");
+    assert.equal(
+      resolveR2ObjectKey("/media/", "stage-0-sculpture-400x300.webp"),
+      "media/stage-0-sculpture-400x300.webp"
+    );
+    assert.equal(resolveR2ObjectKey("", "icon.png"), "icon.png");
+
+    assert.throws(
+      () =>
+        validateR2UploadConfig({
+          R2_BUCKET: "talentwave-media",
+          R2_ENDPOINT: "",
+          R2_ACCESS_KEY_ID: "real-key",
+          R2_SECRET_ACCESS_KEY: "real-secret",
+          R2_PUBLIC_URL: "https://media.talentwavedigital.com",
+        }),
+      /Missing or placeholder R2_ENDPOINT/
+    );
+
+    const cfg = validateR2UploadConfig({
+      R2_BUCKET: "talentwave-media",
+      R2_ENDPOINT: "https://acct123.r2.cloudflarestorage.com",
+      R2_ACCESS_KEY_ID: "key_test_123",
+      R2_SECRET_ACCESS_KEY: "secret_test_456",
+      R2_PUBLIC_URL: "https://media.talentwavedigital.com/",
+    });
+    assert.equal(cfg.publicBaseUrl, "https://media.talentwavedigital.com");
+  });
+
+  test("7. executeR2MediaUpload blocks execution without dual flags, skips synced objects, and preserves local files", async () => {
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "tw-r2-mig-"));
+    try {
+      await fs.mkdir(path.join(tmpDir, "media-uploads"), { recursive: true });
+      const sampleBytes = Buffer.from("sample-png-payload-bytes");
+      await fs.writeFile(path.join(tmpDir, "media-uploads/logo.png"), sampleBytes);
+      const { createHash } = await import("node:crypto");
+      const sha = createHash("sha256").update(sampleBytes).digest("hex");
+
+      const manifest: MediaMigrationManifest = {
+        generatedAt: new Date().toISOString(),
+        sourceDatabase: "neondb",
+        publicBaseUrl: "https://media.talentwavedigital.com",
+        totalMediaRecords: 1,
+        totalObjects: 2,
+        totalBytes: sampleBytes.byteLength * 2,
+        unreferencedLocalFiles: [],
+        mismatches: [],
+        objects: [
+          {
+            mediaId: "media-1",
+            role: "original",
+            filename: "logo.png",
+            localRelativePath: "media-uploads/logo.png",
+            prefix: "media",
+            r2Key: "media/logo.png",
+            r2PublicUrl: "https://media.talentwavedigital.com/media/logo.png",
+            mimeType: "image/png",
+            filesize: sampleBytes.byteLength,
+            width: 100,
+            height: 100,
+            sha256: sha,
+          },
+          {
+            mediaId: "media-1",
+            role: "size:thumbnail",
+            filename: "logo-400x300.png",
+            localRelativePath: "media-uploads/logo.png",
+            prefix: "media",
+            r2Key: "media/logo-400x300.png",
+            r2PublicUrl: "https://media.talentwavedigital.com/media/logo-400x300.png",
+            mimeType: "image/png",
+            filesize: sampleBytes.byteLength,
+            width: 400,
+            height: 300,
+            sha256: sha,
+          },
+        ],
+      };
+
+      const uploadConfig = validateR2UploadConfig({
+        R2_BUCKET: "talentwave-media",
+        R2_ENDPOINT: "https://acct123.r2.cloudflarestorage.com",
+        R2_ACCESS_KEY_ID: "key_test_123",
+        R2_SECRET_ACCESS_KEY: "secret_test_456",
+        R2_PUBLIC_URL: "https://media.talentwavedigital.com",
+      });
+
+      // Must reject if --execute and --confirm-upload are not both true
+      await assert.rejects(
+        () =>
+          executeR2MediaUpload({
+            cmsRoot: tmpDir,
+            manifest,
+            execute: true,
+            confirmUpload: false,
+            uploadConfig,
+          }),
+        /both --execute and --confirm-upload flags are required/
+      );
+
+      // Mock S3 client: logo.png already present with matching sha256; logo-400x300.png missing -> uploaded once
+      const store = new Map<string, { size: number; sha256?: string; contentType?: string }>();
+      store.set("media/logo.png", { size: sampleBytes.byteLength, sha256: sha, contentType: "image/png" });
+
+      const result = await executeR2MediaUpload({
+        cmsRoot: tmpDir,
+        manifest,
+        execute: true,
+        confirmUpload: true,
+        uploadConfig,
+        s3Client: {
+          async send(cmd) {
+            if (cmd instanceof HeadObjectCommand) {
+              const entry = store.get(cmd.input.Key ?? "");
+              if (!entry) {
+                throw new Error("NotFound");
+              }
+              return { ContentLength: entry.size, Metadata: { sha256: entry.sha256 ?? "" } };
+            }
+            if (cmd instanceof PutObjectCommand) {
+              const key = cmd.input.Key ?? "";
+              const body = cmd.input.Body as Buffer;
+              store.set(key, {
+                size: body.byteLength,
+                sha256: cmd.input.Metadata?.sha256,
+                contentType: cmd.input.ContentType,
+              });
+              return {};
+            }
+            return {};
+          },
+        },
+      });
+
+      assert.deepEqual(result, {
+        uploadedCount: 1,
+        skippedCount: 1,
+        verifiedCount: 2,
+      });
+
+      // Local binary file must remain preserved on disk
+      const localBytes = await fs.readFile(path.join(tmpDir, "media-uploads/logo.png"));
+      assert.equal(localBytes.byteLength, sampleBytes.byteLength);
+    } finally {
+      await fs.rm(tmpDir, { recursive: true, force: true });
+    }
   });
 });
