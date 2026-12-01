@@ -256,7 +256,7 @@ export const Users: CollectionConfig = {
     useSessions: true,
     cookies: {
       sameSite: "Lax",
-      secure: getEnv().NEXT_PUBLIC_CMS_URL.startsWith("https://"),
+      secure: Boolean(process.env.NEXT_PUBLIC_CMS_URL?.trim().startsWith("https://")),
     },
     forgotPassword: {
       generateEmailSubject: () => "Talentwave Digital CMS — Password Reset Instructions",
