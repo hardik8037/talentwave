@@ -21,6 +21,7 @@ export const cmsMediaSizeSchema = z
 export const cmsMediaSchema = z
   .object({
     id: z.union([z.string(), z.number()]),
+    isDecorative: z.boolean().nullable().optional(),
     altText: z.string().nullable().optional(),
     caption: z.string().nullable().optional(),
     sourcePath: z.string().nullable().optional(),
@@ -362,6 +363,13 @@ export const cmsBlogCategorySchema = z
 
 export type CmsBlogCategory = z.infer<typeof cmsBlogCategorySchema>;
 
+export const cmsFaqItemSchema = z.object({
+  question: z.string(),
+  answer: z.string(),
+});
+
+export type CmsFaqItem = z.infer<typeof cmsFaqItemSchema>;
+
 export const cmsRelatedPostSummarySchema = z
   .object({
     id: z.union([z.string(), z.number()]),
@@ -372,6 +380,9 @@ export const cmsRelatedPostSummarySchema = z
     category: z.union([z.string(), cmsBlogCategorySchema]).nullable().optional(),
     authorDisplayName: z.string().nullable().optional(),
     authorRole: z.string().nullable().optional(),
+    authorBio: z.string().nullable().optional(),
+    authorImage: z.union([z.string(), cmsMediaSchema]).nullable().optional(),
+    authorProfileUrl: z.string().nullable().optional(),
     readingTime: z.number().nullable().optional(),
     editorialStatus: z.enum(EDITORIAL_STATUS_VALUES).optional(),
     _status: z.enum(["draft", "published"]).optional(),
@@ -409,6 +420,10 @@ export const cmsBlogPostSchema = z
     category: z.union([z.string(), cmsBlogCategorySchema]),
     authorDisplayName: z.string().nullable().optional(),
     authorRole: z.string().nullable().optional(),
+    authorBio: z.string().nullable().optional(),
+    authorImage: z.union([z.string(), cmsMediaSchema]).nullable().optional(),
+    authorProfileUrl: z.string().nullable().optional(),
+    faqs: z.array(cmsFaqItemSchema).nullable().optional(),
     readingTime: z.number().nullable().optional(),
     featured: z.boolean().nullable().optional(),
     editorialStatus: z.enum(EDITORIAL_STATUS_VALUES).optional(),

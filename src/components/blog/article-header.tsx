@@ -6,6 +6,7 @@ import { ChevronRight, ArrowLeft, Clock, Calendar, RefreshCw } from "lucide-reac
 import { BlogArticle } from "@/data/blog";
 import { LiquidGlassBadge } from "@/components/ui/liquid-glass";
 import { ArticleShare } from "@/components/blog/article-share";
+import { sanitizeLexicalHref } from "@/components/blog/lexical-renderer";
 import { ScrollReveal } from "@/components/ui/scroll-reveal";
 
 interface ArticleHeaderProps {
@@ -13,6 +14,7 @@ interface ArticleHeaderProps {
 }
 
 export const ArticleHeader: React.FC<ArticleHeaderProps> = ({ article }) => {
+  const safeAuthorProfileUrl = sanitizeLexicalHref(article.author.profileUrl);
   return (
     <header className="relative w-full pt-28 sm:pt-36 pb-10 sm:pb-14 border-b border-border-subtle/40 bg-[#08090B] overflow-hidden">
       {/* Background Ambience */}
@@ -107,18 +109,41 @@ export const ArticleHeader: React.FC<ArticleHeaderProps> = ({ article }) => {
 
           {/* Author Byline & Social Sharing Row */}
           <div className="pt-6 border-t border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-cyan/15 border border-cyan/30 flex items-center justify-center font-display font-bold text-cyan text-sm">
-                {article.author.name.charAt(0)}
-              </div>
-              <div className="text-xs font-mono">
-                <span className="text-primary-text font-medium block">
-                  {article.author.name}
-                </span>
+            <div className="flex items-start gap-3 max-w-2xl">
+              {article.author.image ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={article.author.image}
+                  alt={article.author.imageAlt ?? article.author.name}
+                  className="w-10 h-10 rounded-full object-cover border border-cyan/30 shrink-0"
+                />
+              ) : (
+                <div className="w-10 h-10 rounded-full bg-cyan/15 border border-cyan/30 flex items-center justify-center font-display font-bold text-cyan text-sm shrink-0">
+                  {article.author.name.charAt(0)}
+                </div>
+              )}
+              <div className="text-xs font-mono space-y-0.5">
+                {safeAuthorProfileUrl ? (
+                  <Link
+                    href={safeAuthorProfileUrl}
+                    className="text-primary-text hover:text-cyan transition-colors font-medium block"
+                  >
+                    {article.author.name}
+                  </Link>
+                ) : (
+                  <span className="text-primary-text font-medium block">
+                    {article.author.name}
+                  </span>
+                )}
                 {article.author.role && (
                   <span className="text-secondary-text block">
                     {article.author.role}
                   </span>
+                )}
+                {article.author.bio && (
+                  <p className="font-body text-xs text-tertiary-text leading-relaxed pt-1">
+                    {article.author.bio}
+                  </p>
                 )}
               </div>
             </div>

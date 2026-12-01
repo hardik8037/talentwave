@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import net from "node:net";
 import type { CollectionConfig } from "payload";
 import { APIError } from "payload";
 import { z } from "zod";
@@ -28,72 +29,171 @@ const RATE_LIMIT_MAX_INQUIRIES = 5;
 
 const SCRIPT_OR_NULL_PATTERN = /<script[\s>]|<\/script>|\0/i;
 
-const publicInquirySchema = z.object({
-  name: z
-    .string({ error: "Name is required." })
-    .trim()
-    .min(2, "Name must be at least 2 characters.")
-    .max(120, "Name must be 120 characters or fewer.")
-    .refine((v) => !SCRIPT_OR_NULL_PATTERN.test(v), "Invalid characters in name."),
-  email: z
-    .string({ error: "Email is required." })
-    .trim()
-    .toLowerCase()
-    .email("Please enter a valid email address.")
-    .max(160, "Email must be 160 characters or fewer."),
-  phone: z
-    .string()
-    .trim()
-    .max(40, "Phone must be 40 characters or fewer.")
-    .optional()
-    .or(z.literal("")),
-  company: z
-    .string()
-    .trim()
-    .max(120, "Company must be 120 characters or fewer.")
-    .optional()
-    .or(z.literal("")),
-  subject: z
-    .string({ error: "Subject is required." })
-    .trim()
-    .min(3, "Subject must be at least 3 characters.")
-    .max(160, "Subject must be 160 characters or fewer.")
-    .refine((v) => !SCRIPT_OR_NULL_PATTERN.test(v), "Invalid characters in subject."),
-  message: z
-    .string({ error: "Message is required." })
-    .trim()
-    .min(10, "Message must be at least 10 characters.")
-    .max(5000, "Message must be 5000 characters or fewer.")
-    .refine((v) => !SCRIPT_OR_NULL_PATTERN.test(v), "Invalid characters in message."),
-  sourcePage: z
-    .string()
-    .trim()
-    .max(240, "Source page must be 240 characters or fewer.")
-    .refine((v) => validateSafeHref(v) === true, "Invalid source page URL.")
-    .optional()
-    .or(z.literal("")),
-});
+const emailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .email("Please provide a valid email address.")
+  .max(160, "Email must be 160 characters or fewer.");
 
-function extractClientIp(headers: Headers | undefined): string {
+const publicInquirySchema = z
+  .object({
+    name: z
+      .string({ error: "Name is required." })
+      .trim()
+      .min(2, "Name must be at least 2 characters.")
+      .max(120, "Name must be 120 characters or fewer.")
+      .refine((v) => !SCRIPT_OR_NULL_PATTERN.test(v), "Invalid characters in name."),
+    email: z
+      .string()
+      .trim()
+      .optional()
+      .or(z.literal("")),
+    phone: z
+      .string()
+      .trim()
+      .max(40, "Phone must be 40 characters or fewer.")
+      .optional()
+      .or(z.literal("")),
+    company: z
+      .string()
+      .trim()
+      .max(120, "Company must be 120 characters or fewer.")
+      .refine((v) => !SCRIPT_OR_NULL_PATTERN.test(v), "Invalid characters in company.")
+      .optional()
+      .or(z.literal("")),
+    service: z
+      .string()
+      .trim()
+      .max(120, "Service must be 120 characters or fewer.")
+      .refine((v) => !SCRIPT_OR_NULL_PATTERN.test(v), "Invalid characters in service.")
+      .optional()
+      .or(z.literal("")),
+    budget: z
+      .string()
+      .trim()
+      .max(120, "Budget must be 120 characters or fewer.")
+      .refine((v) => !SCRIPT_OR_NULL_PATTERN.test(v), "Invalid characters in budget.")
+      .optional()
+      .or(z.literal("")),
+    subject: z
+      .string()
+      .trim()
+      .max(160, "Subject must be 160 characters or fewer.")
+      .refine((v) => v === "" || v.length >= 3, "Subject must be at least 3 characters.")
+      .refine((v) => !SCRIPT_OR_NULL_PATTERN.test(v), "Invalid characters in subject.")
+      .optional()
+      .or(z.literal("")),
+    message: z
+      .string({ error: "Message is required." })
+      .trim()
+      .min(10, "Message must be at least 10 characters.")
+      .max(5000, "Message must be 5000 characters or fewer.")
+      .refine((v) => !SCRIPT_OR_NULL_PATTERN.test(v), "Invalid characters in message."),
+    sourcePage: z
+      .string()
+      .trim()
+      .max(240, "Source page must be 240 characters or fewer.")
+      .refine((v) => validateSafeHref(v) === true, "Invalid source page URL.")
+      .optional()
+      .or(z.literal("")),
+  })
+  .superRefine((data, ctx) => {
+    const rawEmail = typeof data.email === "string" ? data.email.trim() : "";
+    const rawPhone = typeof data.phone === "string" ? data.phone.trim() : "";
+
+    if (!rawEmail && !rawPhone) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["email"],
+        message: "Either a valid email address or phone number is required.",
+      });
+    }
+
+    if (rawEmail) {
+      const checkedEmail = emailSchema.safeParse(rawEmail);
+      if (!checkedEmail.success) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["email"],
+          message: checkedEmail.error.issues[0]?.message || "Please provide a valid email address.",
+        });
+      }
+    }
+
+    if (rawPhone) {
+      const cleanedPhone = rawPhone.replace(/[\s\-().]/g, "");
+      if (
+        cleanedPhone.length < 7 ||
+        cleanedPhone.length > 16 ||
+        !/^\+?[0-9]+$/.test(cleanedPhone)
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["phone"],
+          message: "Please provide a valid phone number (7 to 16 digits).",
+        });
+      }
+    }
+  });
+
+function normalizeValidatedIp(candidate: string | undefined): string | null {
+  if (!candidate) {
+    return null;
+  }
+  const trimmed = candidate.trim().replace(/^\[|\]$/g, "");
+  return net.isIP(trimmed) !== 0 ? trimmed : null;
+}
+
+/**
+ * Extracts client IP from trusted proxy boundaries without trusting client-spoofed X-Forwarded-For prefixes
+ * or unverified CF-Connecting-IP headers.
+ */
+export function extractClientIp(
+  headers: Headers | undefined,
+  proxyConfig?: { trustedProxyHops?: number; trustCloudflareHeaders?: boolean }
+): string {
   if (!headers) {
-    return "unknown";
+    return "untrusted-client";
   }
-  const cfIp = headers.get("cf-connecting-ip")?.trim();
-  if (cfIp) {
-    return cfIp;
+
+  const env = proxyConfig ? null : getEnv();
+  const hops = proxyConfig?.trustedProxyHops ?? env?.TRUSTED_PROXY_HOPS ?? 1;
+  const trustCf = proxyConfig?.trustCloudflareHeaders ?? env?.TRUST_CLOUDFLARE_HEADERS ?? false;
+
+  if (hops <= 0) {
+    return "direct-peer";
   }
-  const forwarded = headers.get("x-forwarded-for");
-  if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
-    if (first) {
-      return first;
+
+  if (trustCf) {
+    const cfIp = normalizeValidatedIp(headers.get("cf-connecting-ip") ?? undefined);
+    if (cfIp) {
+      return cfIp;
     }
   }
-  const realIp = headers.get("x-real-ip")?.trim();
-  if (realIp) {
-    return realIp;
+
+  const forwarded = headers.get("x-forwarded-for");
+  if (forwarded) {
+    const validParts = forwarded
+      .split(",")
+      .map((part) => normalizeValidatedIp(part))
+      .filter((ip): ip is string => Boolean(ip));
+
+    if (validParts.length > 0) {
+      // Take the rightmost N-hop trusted proxy boundary so forged leftmost client prefixes are ignored.
+      const index = Math.max(0, validParts.length - hops);
+      return validParts[index];
+    }
   }
-  return "unknown";
+
+  if (hops === 1) {
+    const realIp = normalizeValidatedIp(headers.get("x-real-ip") ?? undefined);
+    if (realIp) {
+      return realIp;
+    }
+  }
+
+  return "untrusted-client";
 }
 
 function hashClientIp(ip: string): string {
@@ -110,7 +210,7 @@ export const Inquiries: CollectionConfig = {
   admin: {
     group: "Operations",
     useAsTitle: "subject",
-    defaultColumns: ["name", "email", "subject", "status", "submittedAt"],
+    defaultColumns: ["name", "phone", "email", "service", "subject", "status", "submittedAt"],
     description:
       "Public website lead submissions. Readable and manageable strictly by authorized team members.",
     hidden: ({ user }) => !hasPermission(user as AuthUserLike, "inquiries", "view"),
@@ -153,13 +253,27 @@ export const Inquiries: CollectionConfig = {
           throw new APIError(message, 400, null, true);
         }
 
+        const normalizedEmail =
+          typeof parsed.data.email === "string" && parsed.data.email.trim().length > 0
+            ? parsed.data.email.trim().toLowerCase()
+            : undefined;
+
+        const resolvedSubject =
+          parsed.data.subject && parsed.data.subject.trim().length > 0
+            ? parsed.data.subject.trim()
+            : parsed.data.service && parsed.data.service.trim().length > 0
+              ? `${parsed.data.service.trim()} Inquiry — ${parsed.data.name}`.slice(0, 160)
+              : `Project Inquiry — ${parsed.data.name}`.slice(0, 160);
+
         const sanitizedData: Record<string, unknown> = {
           ...rawData,
           name: parsed.data.name,
-          email: parsed.data.email,
+          email: normalizedEmail,
           phone: parsed.data.phone || undefined,
           company: parsed.data.company || undefined,
-          subject: parsed.data.subject,
+          service: parsed.data.service || undefined,
+          budget: parsed.data.budget || undefined,
+          subject: resolvedSubject,
           message: parsed.data.message,
           sourcePage: parsed.data.sourcePage || undefined,
         };
@@ -285,7 +399,7 @@ export const Inquiries: CollectionConfig = {
         {
           name: "email",
           type: "email",
-          required: true,
+          required: false,
           admin: { width: "50%" },
         },
       ],
@@ -301,6 +415,25 @@ export const Inquiries: CollectionConfig = {
         },
         {
           name: "company",
+          type: "text",
+          maxLength: 120,
+          admin: { width: "50%" },
+        },
+      ],
+    },
+    {
+      type: "row",
+      fields: [
+        {
+          name: "service",
+          label: "Service Interested In",
+          type: "text",
+          maxLength: 120,
+          admin: { width: "50%" },
+        },
+        {
+          name: "budget",
+          label: "Approximate Budget",
           type: "text",
           maxLength: 120,
           admin: { width: "50%" },

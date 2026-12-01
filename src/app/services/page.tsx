@@ -2,8 +2,7 @@ import * as React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
-import { SERVICE_CATEGORIES } from "@/data/navigation";
-import { SERVICES_DATA } from "@/data/services";
+import { getServicesCatalogFromSource } from "@/lib/cms";
 import { LiquidGlassPanel, LiquidGlassBadge } from "@/components/ui/liquid-glass";
 import { Button } from "@/components/ui/button";
 import { ScrollReveal } from "@/components/ui/scroll-reveal";
@@ -12,6 +11,9 @@ export const metadata: Metadata = {
   title: "Integrated Marketing & Digital Services — Talentwave Digital",
   description:
     "Explore our 11 approved digital marketing and engineering practices spanning Growth & Performance, Creative & Engineering, and Automation & Lifecycle.",
+  alternates: {
+    canonical: "https://talentwavedigital.com/services",
+  },
   openGraph: {
     title: "Integrated Marketing & Digital Services — Talentwave Digital",
     description:
@@ -20,7 +22,10 @@ export const metadata: Metadata = {
   },
 };
 
-export default function ServicesIndexPage() {
+export default async function ServicesIndexPage() {
+  const { services, serviceCategories } = await getServicesCatalogFromSource();
+  const serviceBySlug = new Map(services.map((svc) => [svc.slug, svc]));
+
   return (
     <main className="relative min-h-screen bg-[#08090B] text-primary-text selection:bg-[#0CC0FD]/30 selection:text-white pt-32 sm:pt-36 pb-12 sm:pb-16">
       {/* Background Ambience */}
@@ -39,7 +44,7 @@ export default function ServicesIndexPage() {
           <div className="max-w-4xl space-y-4 mb-10 sm:mb-14">
             <LiquidGlassBadge variant="cyan" size="sm">
               <span className="w-1.5 h-1.5 rounded-full bg-cyan animate-pulse" />
-              <span>FULL CAPABILITY PORTFOLIO // 11 SERVICES</span>
+              <span>{`FULL CAPABILITY PORTFOLIO // ${services.length} SERVICES`}</span>
             </LiquidGlassBadge>
 
             <h1 className="font-display text-4xl sm:text-6xl md:text-7xl lg:text-8xl font-bold tracking-tight text-primary-text leading-[1.02]">
@@ -51,14 +56,14 @@ export default function ServicesIndexPage() {
             </h1>
 
             <p className="font-body text-secondary-text text-base sm:text-lg lg:text-xl max-w-2xl leading-relaxed">
-              We architect integrated growth solutions across strategy, high-craft creative, and autonomous systems. Explore our 11 specialized service practices below.
+              We architect integrated growth solutions across strategy, high-craft creative, and autonomous systems. Explore our {services.length} specialized service practices below.
             </p>
           </div>
         </ScrollReveal>
 
         {/* 3 Categories Section */}
         <div className="space-y-12 sm:space-y-16">
-          {SERVICE_CATEGORIES.map((category, catIdx) => (
+          {serviceCategories.map((category, catIdx) => (
             <div key={category.category} className="space-y-6 sm:space-y-8">
               {/* Category Header Bar */}
               <ScrollReveal direction="up" duration={500}>
@@ -82,7 +87,7 @@ export default function ServicesIndexPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-8">
                 {category.items.map((item, cardIdx) => {
                   const slug = item.href.replace("/services/", "");
-                  const serviceDetail = SERVICES_DATA[slug];
+                  const serviceDetail = serviceBySlug.get(slug);
 
                   return (
                     <ScrollReveal

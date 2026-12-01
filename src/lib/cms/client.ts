@@ -7,11 +7,13 @@ import {
 import {
   cmsBlogCategorySchema,
   cmsBlogPostSchema,
+  cmsMediaSchema,
   cmsServiceSchema,
   cmsWebsiteSettingsSchema,
   createCmsPaginatedResponseSchema,
   type CmsBlogCategory,
   type CmsBlogPost,
+  type CmsMedia,
   type CmsService,
   type CmsWebsiteSettings,
 } from "./schemas";
@@ -30,6 +32,7 @@ const servicesListResponseSchema = createCmsPaginatedResponseSchema(cmsServiceSc
 const blogPostsListResponseSchema = createCmsPaginatedResponseSchema(cmsBlogPostSchema);
 const blogCategoriesListResponseSchema =
   createCmsPaginatedResponseSchema(cmsBlogCategorySchema);
+const mediaListResponseSchema = createCmsPaginatedResponseSchema(cmsMediaSchema);
 
 function isExplicitlyPublished(doc: {
   editorialStatus?: string | null;
@@ -347,4 +350,27 @@ export async function fetchWebsiteSettings(
     config,
     fetchFn
   );
+}
+
+/**
+ * Fetches all public Media assets for build-time local mirroring into `public/cms-media/`.
+ */
+export async function fetchMediaAssets(
+  options: CmsClientOptions = {}
+): Promise<CmsMedia[]> {
+  const config = options.config ?? getCmsConfig();
+  const fetchFn = options.fetchFn ?? fetch;
+
+  const url = buildQueryUrl(config.apiBaseUrl, "media", {
+    limit: 200,
+    depth: 0,
+  });
+
+  const res = await fetchValidatedJson(
+    url,
+    mediaListResponseSchema,
+    config,
+    fetchFn
+  );
+  return res.docs;
 }

@@ -10,6 +10,7 @@ import { createSlugField } from "@/fields/slug";
 import { createEditorialFields } from "@/fields/editorial";
 import { createSeoField } from "@/fields/seo";
 import { cmsRichTextEditor } from "@/lib/lexical/editor";
+import { validateSafeHref } from "@/lib/validation/urls";
 
 export const BlogPosts: CollectionConfig = {
   slug: "blog-posts",
@@ -149,6 +150,77 @@ export const BlogPosts: CollectionConfig = {
       admin: {
         position: "sidebar",
       },
+    },
+    {
+      name: "authorBio",
+      label: "Public Author Biography",
+      type: "textarea",
+      maxLength: 500,
+      admin: {
+        position: "sidebar",
+        description: "Optional concise author biography displayed on article pages.",
+      },
+    },
+    {
+      name: "authorImage",
+      label: "Public Author Image",
+      type: "upload",
+      relationTo: "media",
+      admin: {
+        position: "sidebar",
+      },
+    },
+    {
+      name: "authorProfileUrl",
+      label: "Public Author Profile URL",
+      type: "text",
+      maxLength: 240,
+      validate: (value: unknown) => {
+        if (value === undefined || value === null || value === "") {
+          return true;
+        }
+        return validateSafeHref(value);
+      },
+      admin: {
+        position: "sidebar",
+        description: "Optional HTTPS or internal profile URL for the author.",
+      },
+    },
+    {
+      name: "faqs",
+      label: "Article FAQs",
+      type: "array",
+      maxRows: 20,
+      admin: {
+        description:
+          "Optional FAQ entries rendered on the article page and emitted in FAQPage structured data.",
+      },
+      fields: [
+        {
+          name: "question",
+          type: "text",
+          required: true,
+          maxLength: 220,
+          validate: (value: unknown) => {
+            if (typeof value !== "string" || value.trim().length === 0) {
+              return "FAQ question is required.";
+            }
+            return true;
+          },
+        },
+        {
+          name: "answer",
+          type: "textarea",
+          required: true,
+          maxLength: 1200,
+          validate: (value: unknown) => {
+            if (typeof value !== "string" || value.trim().length === 0) {
+              return "FAQ answer is required.";
+            }
+            return true;
+          },
+        },
+      ],
     },
     {
       name: "readingTime",

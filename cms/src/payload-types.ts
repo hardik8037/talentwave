@@ -341,9 +341,13 @@ export interface Service {
 export interface Media {
   id: string;
   /**
-   * Concise accessible description for screen readers and SEO (required).
+   * Enable ONLY for purely decorative visuals so screen readers ignore them.
    */
-  altText: string;
+  isDecorative?: boolean | null;
+  /**
+   * Concise accessible description for screen readers and SEO (required unless marked decorative).
+   */
+  altText?: string | null;
   caption?: string | null;
   /**
    * Original website asset path for idempotent source-path + SHA-256 media migration.
@@ -554,6 +558,25 @@ export interface BlogPost {
    */
   authorDisplayName?: string | null;
   authorRole?: string | null;
+  /**
+   * Optional concise author biography displayed on article pages.
+   */
+  authorBio?: string | null;
+  authorImage?: (string | null) | Media;
+  /**
+   * Optional HTTPS or internal profile URL for the author.
+   */
+  authorProfileUrl?: string | null;
+  /**
+   * Optional FAQ entries rendered on the article page and emitted in FAQPage structured data.
+   */
+  faqs?:
+    | {
+        question: string;
+        answer: string;
+        id?: string | null;
+      }[]
+    | null;
   readingTime?: number | null;
   featured?: boolean | null;
   /**
@@ -853,9 +876,11 @@ export interface Page {
 export interface Inquiry {
   id: string;
   name: string;
-  email: string;
+  email?: string | null;
   phone?: string | null;
   company?: string | null;
+  service?: string | null;
+  budget?: string | null;
   subject: string;
   message: string;
   sourcePage?: string | null;
@@ -1203,6 +1228,16 @@ export interface BlogPostsSelect<T extends boolean = true> {
   author?: T;
   authorDisplayName?: T;
   authorRole?: T;
+  authorBio?: T;
+  authorImage?: T;
+  authorProfileUrl?: T;
+  faqs?:
+    | T
+    | {
+        question?: T;
+        answer?: T;
+        id?: T;
+      };
   readingTime?: T;
   featured?: T;
   editorialStatus?: T;
@@ -1403,6 +1438,7 @@ export interface PagesSelect<T extends boolean = true> {
  * via the `definition` "media_select".
  */
 export interface MediaSelect<T extends boolean = true> {
+  isDecorative?: T;
   altText?: T;
   caption?: T;
   sourcePath?: T;
@@ -1465,6 +1501,8 @@ export interface InquiriesSelect<T extends boolean = true> {
   email?: T;
   phone?: T;
   company?: T;
+  service?: T;
+  budget?: T;
   subject?: T;
   message?: T;
   sourcePage?: T;

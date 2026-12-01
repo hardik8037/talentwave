@@ -7,11 +7,16 @@ import { SelectedWork } from "@/components/home/selected-work";
 import { Approach } from "@/components/home/approach";
 import { WhyTalentwave } from "@/components/home/why-talentwave";
 import { ProjectCta } from "@/components/home/project-cta";
+import { getSiteConfigFromSource } from "@/lib/cms";
+import { buildOrganizationJsonLd, buildWebSiteJsonLd } from "@/lib/seo/jsonld";
 
 export const metadata: Metadata = {
   title: "Talentwave Digital — Different Thinking. Extraordinary Growth.",
   description:
     "Independent digital marketing agency combining strategy, creative thinking, technology and performance to help ambitious brands get noticed, grow faster, and stay ahead.",
+  alternates: {
+    canonical: "https://talentwavedigital.com",
+  },
   openGraph: {
     title: "Talentwave Digital — Different Thinking. Extraordinary Growth.",
     description:
@@ -23,9 +28,21 @@ export const metadata: Metadata = {
   },
 };
 
-export default function Home() {
+export default async function Home() {
+  const { config: siteConfig } = await getSiteConfigFromSource();
+  const organizationJsonLd = buildOrganizationJsonLd(siteConfig);
+  const webSiteJsonLd = buildWebSiteJsonLd(siteConfig);
+
   return (
     <main className="relative min-h-screen bg-[#08090B] text-primary-text selection:bg-[#0CC0FD]/30 selection:text-white">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(webSiteJsonLd) }}
+      />
       {/* SECTION 01 — CINEMATIC HERO (Approved Electric Cyan 3D Experience) */}
       <HeroSection />
 

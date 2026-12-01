@@ -1,0 +1,53 @@
+# Talentwave Digital — Static Hosting Configuration (Hostinger Apache / LiteSpeed)
+Options -Indexes -MultiViews
+DirectoryIndex index.html
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # 1. Enforce canonical HTTPS and apex domain (proxy-aware for Cloudflare)
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP:X-Forwarded-Proto} !https [NC]
+  RewriteRule ^ https://talentwavedigital.com%{REQUEST_URI} [R=301,L]
+
+  RewriteCond %{HTTP_HOST} ^www\.talentwavedigital\.com$ [NC]
+  RewriteRule ^ https://talentwavedigital.com%{REQUEST_URI} [R=301,L]
+
+  # 2. Block hidden dotfiles except .well-known
+  RewriteRule ^(?!\.well-known/)\..* - [F,L]
+
+  # 3. Redirect explicit .html requests cleanly to extensionless canonical URLs (except /404.html)
+  RewriteCond %{THE_REQUEST} \s/+(.+?)\.html[\s?] [NC]
+  RewriteCond %1 !^404$ [NC]
+  RewriteRule ^ /%1 [R=301,L]
+
+  # 4. Serve Next.js static exported HTML files for clean extensionless URLs
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteCond %{DOCUMENT_ROOT}/$1.html -f
+  RewriteRule ^(.+?)/?$ $1.html [L]
+</IfModule>
+
+ErrorDocument 404 /404.html
+
+# Security headers matching site policy
+<IfModule mod_headers.c>
+  Header always set X-DNS-Prefetch-Control "on"
+  Header always set Strict-Transport-Security "max-age=63072000; includeSubDomains; preload" env=HTTPS
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "origin-when-cross-origin"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+  Header always unset X-Powered-By
+  Header unset X-Powered-By
+
+  # Revalidate HTML, XML sitemap, and robots.txt on every deployment/rebuild
+  <FilesMatch "\.(html|xml|txt)$">
+    Header set Cache-Control "public, max-age=0, must-revalidate"
+  </FilesMatch>
+
+  # Long-lived immutable caching for content-hashed Next.js chunks & mirrored CMS media
+  <FilesMatch "\.(js|css|woff2|avif|webp|png|jpg|jpeg|svg|ico)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+</IfModule>

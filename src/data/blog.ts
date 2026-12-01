@@ -24,6 +24,15 @@ export interface BlogAuthor {
   name: string;
   role?: string;
   avatar?: string;
+  bio?: string;
+  image?: string;
+  imageAlt?: string;
+  profileUrl?: string;
+}
+
+export interface BlogFaqItem {
+  question: string;
+  answer: string;
 }
 
 export interface TableOfContentsItem {
@@ -53,12 +62,14 @@ export interface BlogArticle {
   readingTime: string;
   coverImage: string;
   coverImageAlt: string;
+  isCoverDecorative?: boolean;
   featured?: boolean;
   isPublished: boolean;
   isDraft: boolean; // Explicit indicator
   introduction: string;
   tableOfContents: TableOfContentsItem[];
   sections: BlogArticleSection[];
+  faqs?: BlogFaqItem[];
   relatedSlugs?: string[];
 }
 

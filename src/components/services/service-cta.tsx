@@ -1,12 +1,15 @@
 import * as React from "react";
 import Link from "next/link";
 import { ArrowRight, MessageSquare, Mail, Clock } from "lucide-react";
-import { siteConfig } from "@/config/site";
+import { siteConfig, type SiteConfig } from "@/config/site";
 import { LiquidGlassPanel } from "@/components/ui/liquid-glass";
 import { Button } from "@/components/ui/button";
 import { ScrollReveal } from "@/components/ui/scroll-reveal";
 
-export const ServiceCta: React.FC<{ serviceTitle?: string }> = ({ serviceTitle }) => {
+export const ServiceCta: React.FC<{ serviceTitle?: string; site?: SiteConfig }> = ({
+  serviceTitle,
+  site = siteConfig,
+}) => {
   return (
     <section
       id="service-cta"
@@ -65,7 +68,7 @@ export const ServiceCta: React.FC<{ serviceTitle?: string }> = ({ serviceTitle }
                 </Button>
               </Link>
 
-              <Link href={siteConfig.contact.consultationUrl} className="w-full sm:w-auto">
+              <Link href={site.contact.consultationUrl} className="w-full sm:w-auto">
                 <Button
                   variant="secondary"
                   size="lg"
@@ -80,11 +83,11 @@ export const ServiceCta: React.FC<{ serviceTitle?: string }> = ({ serviceTitle }
             {/* Direct Communication Channels */}
             <div className="pt-6 sm:pt-8 border-t border-white/[0.08] flex flex-wrap items-center justify-center gap-6 sm:gap-12 text-xs font-mono text-secondary-text">
               <a
-                href={`mailto:${siteConfig.contact.email}`}
+                href={site.contact.emailLink}
                 className="inline-flex items-center gap-2 hover:text-cyan transition-colors"
               >
                 <Mail className="w-4 h-4 text-cyan" />
-                <span>{siteConfig.contact.email}</span>
+                <span>{site.contact.email}</span>
               </a>
 
               <div className="inline-flex items-center gap-2 text-tertiary-text">

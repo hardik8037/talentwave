@@ -11,10 +11,12 @@ import { cn } from "@/lib/utils";
 
 interface BlogCategoriesAndGridProps {
   articles: BlogArticle[];
+  categories?: BlogCategory[];
 }
 
 export const BlogCategoriesAndGrid: React.FC<BlogCategoriesAndGridProps> = ({
   articles,
+  categories = [...BLOG_CATEGORIES],
 }) => {
   const [selectedCategory, setSelectedCategory] =
     React.useState<BlogCategory>("All Articles");
@@ -65,7 +67,7 @@ export const BlogCategoriesAndGrid: React.FC<BlogCategoriesAndGridProps> = ({
         {/* Category Filter Pills (Horizontal Scroll on Mobile) */}
         <div className="mb-10 sm:mb-12 overflow-x-auto pb-2 scrollbar-none">
           <div className="flex items-center gap-2 min-w-max" role="tablist" aria-label="Article categories">
-            {BLOG_CATEGORIES.map((category) => {
+            {categories.map((category) => {
               const isSelected = selectedCategory === category;
               const count = getCategoryCount(category);
 
@@ -144,6 +146,10 @@ export const BlogCategoriesAndGrid: React.FC<BlogCategoriesAndGridProps> = ({
                         src={article.coverImage}
                         alt={article.coverImageAlt}
                         fill
+                        unoptimized={
+                          article.coverImage.startsWith("http://") ||
+                          article.coverImage.startsWith("https://")
+                        }
                         sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                         className="object-cover transition-transform duration-700 ease-out group-hover:scale-105"
                       />

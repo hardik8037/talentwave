@@ -5,13 +5,22 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { ChevronDown, Menu, X, ArrowRight } from "lucide-react";
-import { MAIN_NAV_ITEMS } from "@/data/navigation";
+import { MAIN_NAV_ITEMS, type ServiceCategory } from "@/data/navigation";
+import type { CmsMappedSiteConfig } from "@/lib/cms";
 import { Button } from "@/components/ui/button";
 import { MegaMenu } from "@/components/navigation/mega-menu";
 import { MobileNav } from "@/components/navigation/mobile-nav";
 import { cn } from "@/lib/utils";
 
-export const Header: React.FC = () => {
+interface HeaderProps {
+  serviceCategories?: ServiceCategory[];
+  site?: CmsMappedSiteConfig;
+}
+
+export const Header: React.FC<HeaderProps> = ({
+  serviceCategories,
+  site,
+}) => {
   const pathname = usePathname();
   const [isMegaMenuOpen, setIsMegaMenuOpen] = React.useState(false);
   const [isMobileNavOpen, setIsMobileNavOpen] = React.useState(false);
@@ -109,10 +118,15 @@ export const Header: React.FC = () => {
               {/* Official Logo Symbol */}
               <div className="relative shrink-0 flex items-center justify-center">
                 <Image
-                  src="/images/logo.png"
-                  alt="Talentwave Digital Logo"
+                  src={site?.logoUrl ?? "/images/logo.png"}
+                  alt={site?.logoAlt ?? "Talentwave Digital Logo"}
                   width={64}
                   height={38}
+                  unoptimized={Boolean(
+                    site?.logoUrl &&
+                      (site.logoUrl.startsWith("http://") ||
+                        site.logoUrl.startsWith("https://"))
+                  )}
                   className="w-auto h-8 sm:h-9 md:h-10 object-contain transition-transform duration-300 group-hover:scale-105"
                   priority
                 />
@@ -161,6 +175,7 @@ export const Header: React.FC = () => {
                       onClose={handleCloseMegaMenu}
                       onMouseEnter={handleMouseEnterServices}
                       onMouseLeave={handleMouseLeaveServices}
+                      serviceCategories={serviceCategories}
                     />
                   </div>
                 );
@@ -223,6 +238,8 @@ export const Header: React.FC = () => {
         onClose={() => setIsMobileNavOpen(false)}
         activePath={pathname}
         triggerRef={mobileTriggerRef}
+        serviceCategories={serviceCategories}
+        site={site}
       />
     </header>
   );

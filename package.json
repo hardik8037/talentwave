@@ -5,10 +5,13 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:fallback": "CMS_INTEGRATION_ENABLED=false CMS_ALLOW_STATIC_FALLBACK=true tsx scripts/build-static.ts",
+    "build:prod": "CMS_INTEGRATION_ENABLED=true CMS_ALLOW_STATIC_FALLBACK=false tsx scripts/build-static.ts",
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/*.test.ts"
+    "test": "tsx --test tests/*.test.ts",
+    "sync:cms-media": "tsx scripts/sync-cms-media.ts"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

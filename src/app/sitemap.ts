@@ -1,75 +1,88 @@
 import type { MetadataRoute } from "next";
-import { getAllPublishedArticles } from "@/data/blog";
-import { SERVICE_CATEGORIES } from "@/data/navigation";
+import { getBlogCatalogFromSource, getServicesCatalogFromSource } from "@/lib/cms";
 
-export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = "https://talentwavedigital.com";
+export const dynamic = "force-static";
+
+const CANONICAL_SITE_ORIGIN = "https://talentwavedigital.com";
+
+export async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
 
-  // Core static agency routes
   const staticRoutes: MetadataRoute.Sitemap = [
     {
-      url: `${baseUrl}`,
+      url: `${CANONICAL_SITE_ORIGIN}`,
       lastModified: now,
       changeFrequency: "weekly",
       priority: 1.0,
     },
     {
-      url: `${baseUrl}/about`,
+      url: `${CANONICAL_SITE_ORIGIN}/about`,
       lastModified: now,
       changeFrequency: "monthly",
       priority: 0.8,
     },
     {
-      url: `${baseUrl}/services`,
+      url: `${CANONICAL_SITE_ORIGIN}/services`,
       lastModified: now,
       changeFrequency: "weekly",
       priority: 0.9,
     },
     {
-      url: `${baseUrl}/blog`,
+      url: `${CANONICAL_SITE_ORIGIN}/blog`,
       lastModified: now,
       changeFrequency: "weekly",
       priority: 0.8,
     },
     {
-      url: `${baseUrl}/contact`,
+      url: `${CANONICAL_SITE_ORIGIN}/contact`,
       lastModified: now,
       changeFrequency: "monthly",
       priority: 0.8,
     },
     {
-      url: `${baseUrl}/privacy-policy`,
+      url: `${CANONICAL_SITE_ORIGIN}/privacy-policy`,
       lastModified: now,
       changeFrequency: "yearly",
       priority: 0.3,
     },
     {
-      url: `${baseUrl}/terms`,
+      url: `${CANONICAL_SITE_ORIGIN}/terms`,
       lastModified: now,
       changeFrequency: "yearly",
       priority: 0.3,
     },
   ];
 
-  // All 11 verified service pages
-  const serviceRoutes: MetadataRoute.Sitemap = SERVICE_CATEGORIES.flatMap((cat) =>
-    cat.items.map((service) => ({
-      url: `${baseUrl}${service.href}`,
+  const [servicesCatalog, blogCatalog] = await Promise.all([
+    getServicesCatalogFromSource(),
+    getBlogCatalogFromSource(),
+  ]);
+
+  const serviceRoutes: MetadataRoute.Sitemap = servicesCatalog.services
+    .filter((service) => service.cmsSeo?.robots?.noIndex !== true)
+    .map((service) => ({
+      url: `${CANONICAL_SITE_ORIGIN}/services/${service.slug}`,
       lastModified: now,
       changeFrequency: "monthly" as const,
       priority: 0.8,
-    }))
-  );
+    }));
 
-  // All published blog articles (drafts automatically excluded)
-  const blogRoutes: MetadataRoute.Sitemap = getAllPublishedArticles().map((article) => ({
-    url: `${baseUrl}/blog/${article.slug}`,
-    lastModified: new Date(article.publishedAt),
-    changeFrequency: "monthly" as const,
-    priority: 0.7,
-  }));
+  const blogRoutes: MetadataRoute.Sitemap = blogCatalog.articles
+    .filter((article) => article.isPublished && article.seoMeta?.robots?.noIndex !== true)
+    .map((article) => {
+      const parsedDate = new Date(article.updatedAt || article.publishedAt);
+      const lastModified = Number.isNaN(parsedDate.getTime()) ? now : parsedDate;
+      return {
+        url: `${CANONICAL_SITE_ORIGIN}/blog/${article.slug}`,
+        lastModified,
+        changeFrequency: "monthly" as const,
+        priority: 0.7,
+      };
+    });
 
   return [...staticRoutes, ...serviceRoutes, ...blogRoutes];
 }
 
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  return buildSitemapEntries();
+}

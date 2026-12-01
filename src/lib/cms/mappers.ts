@@ -4,9 +4,11 @@ import {
   type BlogArticle,
   type BlogArticleSection,
   type BlogCategory,
+  type BlogFaqItem,
 } from "../../data/blog";
 import { type ServiceCategory } from "../../data/navigation";
 import { SERVICES_DATA, type ServiceItemData } from "../../data/services";
+import mediaManifest from "./media-manifest.json";
 import type {
   CmsBlogCategory,
   CmsBlogPost,
@@ -17,6 +19,18 @@ import type {
   CmsService,
   CmsWebsiteSettings,
 } from "./schemas";
+
+interface MediaManifestShape {
+  syncedAt?: string | null;
+  entries?: Record<
+    string,
+    {
+      localPath?: string;
+    }
+  >;
+}
+
+const typedMediaManifest = mediaManifest as MediaManifestShape;
 
 export interface CmsMappedService extends ServiceItemData {
   cmsSeo?: CmsSeo | null;
@@ -144,8 +158,27 @@ export function resolveCmsMediaUrl(
   cmsOrigin: string,
   fallbackPath = ""
 ): string {
-  if (!media || typeof media === "string") {
+  if (!media) {
     return fallbackPath;
+  }
+
+  const manifestEntries = typedMediaManifest.entries;
+  if (typeof media === "string") {
+    const byId = manifestEntries?.[media]?.localPath;
+    return byId || fallbackPath;
+  }
+
+  const manifestMatch =
+    manifestEntries?.[String(media.id)]?.localPath ??
+    (typeof media.sha256 === "string"
+      ? manifestEntries?.[`sha256:${media.sha256}`]?.localPath
+      : undefined) ??
+    (typeof media.sourcePath === "string"
+      ? manifestEntries?.[`source:${media.sourcePath}`]?.localPath
+      : undefined);
+
+  if (manifestMatch) {
+    return manifestMatch;
   }
 
   const candidate = nonEmpty(media.url) ?? nonEmpty(media.sourcePath);
@@ -552,6 +585,36 @@ export function mapCmsBlogPostToArticle(
 
   const coverImageMedia =
     typeof doc.featuredImage === "object" ? doc.featuredImage : null;
+  const isCoverDecorative = coverImageMedia?.isDecorative === true;
+  const coverImageAlt = isCoverDecorative
+    ? ""
+    : nonEmpty(coverImageMedia?.altText) ?? doc.title;
+
+  const authorImageMedia =
+    doc.authorImage && typeof doc.authorImage === "object"
+      ? doc.authorImage
+      : null;
+  const authorImage = resolveCmsMediaUrl(doc.authorImage, cmsOrigin, "");
+  const authorName =
+    nonEmpty(doc.authorDisplayName) ?? "Talentwave Editorial Team";
+  const authorImageAlt = authorImage
+    ? authorImageMedia?.isDecorative === true
+      ? ""
+      : nonEmpty(authorImageMedia?.altText) ?? authorName
+    : undefined;
+
+  const faqs: BlogFaqItem[] = (doc.faqs ?? [])
+    .filter(
+      (item) =>
+        typeof item.question === "string" &&
+        item.question.trim().length > 0 &&
+        typeof item.answer === "string" &&
+        item.answer.trim().length > 0
+    )
+    .map((item) => ({
+      question: item.question.trim(),
+      answer: item.answer.trim(),
+    }));
 
   return {
     slug: doc.slug,
@@ -559,8 +622,12 @@ export function mapCmsBlogPostToArticle(
     excerpt: doc.excerpt,
     category: normalizeBlogCategory(categoryName),
     author: {
-      name: nonEmpty(doc.authorDisplayName) ?? "Talentwave Editorial Team",
+      name: authorName,
       role: nonEmpty(doc.authorRole),
+      bio: nonEmpty(doc.authorBio),
+      image: authorImage || undefined,
+      imageAlt: authorImageAlt,
+      profileUrl: nonEmpty(doc.authorProfileUrl),
     },
     publishedAt: publishedAtIso,
     publishedAtFormatted: formatCmsDateUtc(publishedAtIso),
@@ -572,18 +639,70 @@ export function mapCmsBlogPostToArticle(
       cmsOrigin,
       "/images/hero-fallback/stage-0-sculpture.webp"
     ),
-    coverImageAlt: nonEmpty(coverImageMedia?.altText) ?? doc.title,
+    coverImageAlt,
+    isCoverDecorative,
     featured: doc.featured === true,
     isPublished,
     isDraft: !isPublished,
     introduction: derived.introduction || doc.excerpt,
     tableOfContents,
     sections: derived.sections,
+    faqs: faqs.length > 0 ? faqs : undefined,
     relatedSlugs,
     lexicalContent: doc.content ?? null,
     seoMeta: doc.seo ?? null,
     tags: (doc.tags ?? []).map((t) => t.tag).filter(Boolean),
   };
+}
+
+/**
+ * Selects related published articles from an already-filtered list using `relatedSlugs` first, then same category.
+ */
+export function getRelatedArticlesFromList<T extends BlogArticle>(
+  articles: T[],
+  currentSlug: string,
+  relatedSlugs?: string[],
+  limit = 2
+): T[] {
+  const candidates = articles.filter(
+    (a) => a.slug !== currentSlug && a.isPublished
+  );
+  if (candidates.length === 0) {
+    return [];
+  }
+
+  const picked: T[] = [];
+  const usedSlugs = new Set<string>();
+
+  for (const slug of relatedSlugs ?? []) {
+    const match = candidates.find((a) => a.slug === slug && !usedSlugs.has(a.slug));
+    if (match) {
+      picked.push(match);
+      usedSlugs.add(match.slug);
+    }
+    if (picked.length >= limit) {
+      return picked;
+    }
+  }
+
+  const current = articles.find((a) => a.slug === currentSlug);
+  for (const candidate of candidates) {
+    if (usedSlugs.has(candidate.slug)) continue;
+    if (!current || candidate.category === current.category) {
+      picked.push(candidate);
+      usedSlugs.add(candidate.slug);
+      if (picked.length >= limit) return picked;
+    }
+  }
+
+  for (const candidate of candidates) {
+    if (usedSlugs.has(candidate.slug)) continue;
+    picked.push(candidate);
+    usedSlugs.add(candidate.slug);
+    if (picked.length >= limit) break;
+  }
+
+  return picked;
 }
 
 /**

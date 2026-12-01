@@ -167,7 +167,7 @@ export const Approach: React.FC = () => {
           </p>
 
           <Link
-            href="/our-process"
+            href="/about#how-we-work"
             className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-cyan hover:text-white transition-colors shrink-0"
           >
             <span>Learn How We Work</span>

@@ -2,6 +2,11 @@ import type { Metadata, Viewport } from "next";
 import { Space_Grotesk, Inter, Plus_Jakarta_Sans, Instrument_Serif } from "next/font/google";
 import { Header } from "@/components/navigation/header";
 import { Footer } from "@/components/footer/footer";
+import {
+  getServicesCatalogFromSource,
+  getSiteConfigFromSource,
+} from "@/lib/cms";
+import { resolveAbsolutePublicImageUrl } from "@/lib/seo/metadata";
 import "./globals.css";
 
 const spaceGrotesk = Space_Grotesk({
@@ -30,36 +35,40 @@ const instrumentSerif = Instrument_Serif({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  title: {
-    default: "Talentwave Digital — Different Thinking. Extraordinary Growth.",
-    template: "%s | Talentwave Digital",
-  },
-  description:
-    "Talentwave Digital combines strategy, marketing, creativity and technology to build memorable brands and engineer scalable growth.",
-  metadataBase: new URL("https://talentwavedigital.com"),
-  robots: {
-    index: true,
-    follow: true,
-  },
-  icons: {
-    icon: [
-      { url: "/favicon.ico" },
-      { url: "/icon.png", type: "image/png", sizes: "32x32" },
-    ],
-    shortcut: "/favicon.ico",
-    apple: "/apple-icon.png",
-  },
-  openGraph: {
-    type: "website",
-    locale: "en_US",
-    url: "https://talentwavedigital.com",
-    siteName: "Talentwave Digital",
-    title: "Talentwave Digital — Different Thinking. Extraordinary Growth.",
-    description:
-      "Talentwave Digital combines strategy, marketing, creativity and technology to build memorable brands and engineer scalable growth.",
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { config: site } = await getSiteConfigFromSource();
+  const ogImageUrl = resolveAbsolutePublicImageUrl(site.defaultOgImageUrl);
+
+  return {
+    title: {
+      default: site.defaultSeoTitle,
+      template: `%s | ${site.name}`,
+    },
+    description: site.defaultSeoDescription,
+    metadataBase: new URL("https://talentwavedigital.com"),
+    robots: {
+      index: true,
+      follow: true,
+    },
+    icons: {
+      icon: [
+        { url: "/favicon.ico" },
+        { url: site.faviconUrl || "/icon.png", type: "image/png", sizes: "32x32" },
+      ],
+      shortcut: "/favicon.ico",
+      apple: "/apple-icon.png",
+    },
+    openGraph: {
+      type: "website",
+      locale: "en_US",
+      url: "https://talentwavedigital.com",
+      siteName: site.name,
+      title: site.defaultSeoTitle,
+      description: site.defaultSeoDescription,
+      ...(ogImageUrl ? { images: [{ url: ogImageUrl }] } : {}),
+    },
+  };
+}
 
 export const viewport: Viewport = {
   themeColor: "#08090B",
@@ -68,11 +77,16 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const [{ config: site }, servicesCatalog] = await Promise.all([
+    getSiteConfigFromSource(),
+    getServicesCatalogFromSource(),
+  ]);
+
   return (
     <html
       lang="en"
@@ -89,11 +103,17 @@ export default function RootLayout({
         >
           Skip to content
         </a>
-        <Header />
+        <Header
+          serviceCategories={servicesCatalog.serviceCategories}
+          site={site}
+        />
         <div id="main-content" className="flex-1">
           {children}
         </div>
-        <Footer />
+        <Footer
+          serviceCategories={servicesCatalog.serviceCategories}
+          site={site}
+        />
       </body>
     </html>
   );

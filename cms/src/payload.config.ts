@@ -14,7 +14,7 @@ import { Services } from "@/collections/Services";
 import { Users } from "@/collections/Users";
 import { WebsiteSettings } from "@/globals/WebsiteSettings";
 import { foundationEmailAdapter } from "@/lib/email/adapter";
-import { getEnv } from "@/lib/env";
+import { getEnv, resolveCorsOrigins } from "@/lib/env";
 import { cmsRichTextEditor } from "@/lib/lexical/editor";
 import { createR2StoragePlugin } from "@/lib/storage/r2";
 
@@ -82,7 +82,7 @@ export default buildConfig({
       max: env.NODE_ENV === "production" ? 10 : 5,
     },
   }),
-  cors: [env.NEXT_PUBLIC_CMS_URL, env.NEXT_PUBLIC_SITE_URL],
-  csrf: [env.NEXT_PUBLIC_CMS_URL, env.NEXT_PUBLIC_SITE_URL],
+  cors: resolveCorsOrigins(env),
+  csrf: resolveCorsOrigins(env),
   sharp,
 });

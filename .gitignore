@@ -13,6 +13,8 @@ node_modules/
 out/
 build/
 dist/
+build-report.json
+build-manifest.json
 
 # Logs
 npm-debug.log*

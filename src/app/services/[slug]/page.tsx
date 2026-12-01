@@ -2,9 +2,16 @@ import * as React from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import {
-  ALL_SERVICE_SLUGS,
-  getServiceBySlug,
-} from "@/data/services";
+  getCmsConfig,
+  getServiceBySlugFromSource,
+  getServicesCatalogFromSource,
+  getSiteConfigFromSource,
+} from "@/lib/cms";
+import { buildServicePageMetadata } from "@/lib/seo/metadata";
+import {
+  buildBreadcrumbJsonLd,
+  buildServiceJsonLd,
+} from "@/lib/seo/jsonld";
 import { ServiceHero } from "@/components/services/service-hero";
 import { ServiceChallenges } from "@/components/services/service-challenges";
 import { ServiceSolution } from "@/components/services/service-solution";
@@ -20,7 +27,8 @@ interface ServicePageProps {
 }
 
 export async function generateStaticParams() {
-  return ALL_SERVICE_SLUGS.map((slug) => ({
+  const { slugs } = await getServicesCatalogFromSource();
+  return slugs.map((slug) => ({
     slug,
   }));
 }
@@ -29,81 +37,58 @@ export async function generateMetadata({
   params,
 }: ServicePageProps): Promise<Metadata> {
   const { slug } = await params;
-  const service = getServiceBySlug(slug);
+  const [service, { config: siteConfig }] = await Promise.all([
+    getServiceBySlugFromSource(slug),
+    getSiteConfigFromSource(),
+  ]);
 
   if (!service) {
     return {
-      title: "Service Not Found — Talentwave Digital",
+      title: `Service Not Found — ${siteConfig.name}`,
+      robots: { index: false, follow: false },
     };
   }
 
-  const pageUrl = `https://talentwavedigital.com/services/${slug}`;
-
-  return {
-    title: `${service.title} — Talentwave Digital`,
-    description: service.heroSupportingCopy,
-    keywords: service.seo.keywords,
-    alternates: {
-      canonical: pageUrl,
-    },
-    openGraph: {
-      title: `${service.title} — Talentwave Digital`,
-      description: service.heroSupportingCopy,
-      url: pageUrl,
-      siteName: "Talentwave Digital",
-      locale: "en_US",
-      type: "website",
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: `${service.title} — Talentwave Digital`,
-      description: service.heroSupportingCopy,
-    },
-  };
+  return buildServicePageMetadata(
+    service,
+    siteConfig,
+    getCmsConfig().cmsOrigin
+  );
 }
 
 export default async function ServicePage({ params }: ServicePageProps) {
   const { slug } = await params;
-  const service = getServiceBySlug(slug);
+  const [service, { config: siteConfig }] = await Promise.all([
+    getServiceBySlugFromSource(slug),
+    getSiteConfigFromSource(),
+  ]);
 
   if (!service) {
     notFound();
   }
 
-  // Structured Data (JSON-LD) for SEO
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Service",
-    name: service.title,
-    description: service.heroSupportingCopy,
-    provider: {
-      "@type": "Organization",
-      name: "Talentwave Digital",
-      url: "https://talentwavedigital.com",
-    },
-    serviceType: service.category,
-    areaServed: "Worldwide",
-    hasOfferCatalog: {
-      "@type": "OfferCatalog",
-      name: `${service.title} Capabilities`,
-      itemListElement: service.heroCapabilities.map((cap, idx) => ({
-        "@type": "Offer",
-        itemOffered: {
-          "@type": "Service",
-          name: cap,
-        },
-        position: idx + 1,
-      })),
-    },
-  };
+  const serviceJsonLd = buildServiceJsonLd(service, siteConfig);
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
+    { name: "Home", path: "/" },
+    { name: "Services", path: "/services" },
+    { name: service.title, path: `/services/${service.slug}` },
+  ]);
 
   return (
     <main className="relative min-h-screen bg-[#08090B] text-primary-text selection:bg-[#0CC0FD]/30 selection:text-white">
       {/* Schema.org Structured Data */}
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(serviceJsonLd) }}
       />
+      {breadcrumbJsonLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(breadcrumbJsonLd),
+          }}
+        />
+      )}
 
       {/* SECTION 01 — SERVICE HERO */}
       <ServiceHero service={service} />
@@ -130,7 +115,7 @@ export default async function ServicePage({ params }: ServicePageProps) {
       <RelatedServices service={service} />
 
       {/* SECTION 09 — PROJECT ENQUIRY CTA */}
-      <ServiceCta serviceTitle={service.title} />
+      <ServiceCta serviceTitle={service.title} site={siteConfig} />
     </main>
   );
 }

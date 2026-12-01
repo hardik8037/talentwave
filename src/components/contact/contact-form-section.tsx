@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { ScrollReveal } from "@/components/ui/scroll-reveal";
 import { getSocialIcon } from "@/components/ui/social-icons";
 import { cn } from "@/lib/utils";
+import { getPublicInquiryEndpoint } from "@/lib/cms/config";
 
 const SERVICES_OPTIONS = [
   "Performance Marketing",
@@ -53,11 +54,110 @@ interface FormErrors {
   message?: string;
 }
 
-export const ContactFormSection: React.FC = () => {
+export interface ContactFormState {
+  name: string;
+  phone: string;
+  email: string;
+  company: string;
+  service: string;
+  budget: string;
+  message: string;
+  honeypot: string;
+}
+
+export interface ContactFormSectionProps {
+  inquiryEndpointUrl?: string;
+}
+
+/**
+ * Maps public contact form fields into the strict Payload CMS `/api/inquiries` contract.
+ */
+export function buildCmsInquiryPayload(formData: ContactFormState): Record<string, string | undefined> {
+  const name = formData.name.trim();
+  const phone = formData.phone.trim();
+  const email = formData.email.trim();
+  const company = formData.company.trim();
+  const service = formData.service.trim();
+  const budget = formData.budget.trim();
+  const message = formData.message.trim();
+  const subject = service
+    ? `${service} Inquiry — ${name}`.slice(0, 160)
+    : `Project Inquiry — ${name}`.slice(0, 160);
+
+  return {
+    name,
+    phone,
+    ...(email ? { email } : {}),
+    ...(company ? { company } : {}),
+    ...(service ? { service } : {}),
+    ...(budget ? { budget } : {}),
+    subject,
+    message,
+    sourcePage: "/contact",
+    honeypot: formData.honeypot,
+  };
+}
+
+/**
+ * Extracts a safe user-facing error message and optional field errors from Payload API responses.
+ */
+export function extractCmsInquiryError(
+  status: number,
+  result: unknown
+): { message: string; fieldErrors?: FormErrors } {
+  if (status === 429) {
+    return {
+      message: "Too many inquiries submitted recently. Please wait a few minutes or email us directly.",
+    };
+  }
+
+  if (result && typeof result === "object") {
+    const record = result as {
+      message?: unknown;
+      errors?: unknown;
+    };
+
+    if (Array.isArray(record.errors)) {
+      const firstMessage = record.errors
+        .map((item) =>
+          item && typeof item === "object" && typeof (item as { message?: unknown }).message === "string"
+            ? (item as { message: string }).message
+            : null
+        )
+        .find((msg): msg is string => Boolean(msg));
+
+      if (firstMessage) {
+        return { message: firstMessage };
+      }
+    }
+
+    if (record.errors && typeof record.errors === "object" && !Array.isArray(record.errors)) {
+      return {
+        message:
+          typeof record.message === "string" && record.message.trim().length > 0
+            ? record.message
+            : "Please check your inquiry details and try again.",
+        fieldErrors: record.errors as FormErrors,
+      };
+    }
+
+    if (typeof record.message === "string" && record.message.trim().length > 0) {
+      return { message: record.message };
+    }
+  }
+
+  return {
+    message: "Unable to send inquiry at this moment. Please email us directly.",
+  };
+}
+
+export const ContactFormSection: React.FC<ContactFormSectionProps> = ({
+  inquiryEndpointUrl,
+}) => {
   const [copied, setCopied] = React.useState(false);
 
   // Form State
-  const [formData, setFormData] = React.useState({
+  const [formData, setFormData] = React.useState<ContactFormState>({
     name: "",
     phone: "",
     email: "",
@@ -70,6 +170,7 @@ export const ContactFormSection: React.FC = () => {
 
   const [errors, setErrors] = React.useState<FormErrors>({});
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const isSubmittingRef = React.useRef(false);
   const [submitStatus, setSubmitStatus] = React.useState<"idle" | "success" | "error">("idle");
   const [statusMessage, setStatusMessage] = React.useState("");
 
@@ -123,38 +224,42 @@ export const ContactFormSection: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    if (isSubmittingRef.current) {
+      return;
+    }
+
     if (!validate()) {
       return;
     }
 
+    isSubmittingRef.current = true;
     setIsSubmitting(true);
     setSubmitStatus("idle");
     setStatusMessage("");
 
     try {
-      const response = await fetch("/api/contact", {
+      const endpointUrl = getPublicInquiryEndpoint(inquiryEndpointUrl);
+      const response = await fetch(endpointUrl, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify(formData),
+        body: JSON.stringify(buildCmsInquiryPayload(formData)),
       });
 
-      const result = await response.json();
+      const result = await response.json().catch(() => null);
 
       if (!response.ok) {
+        const parsedError = extractCmsInquiryError(response.status, result);
         setSubmitStatus("error");
-        setStatusMessage(
-          result.message || "Unable to send inquiry at this moment. Please email us directly."
-        );
-        if (result.errors) {
-          setErrors(result.errors);
+        setStatusMessage(parsedError.message);
+        if (parsedError.fieldErrors) {
+          setErrors(parsedError.fieldErrors);
         }
       } else {
         setSubmitStatus("success");
         setStatusMessage(
-          result.message ||
-            "Thank you! Your project inquiry has been received. Our team will review your objectives and connect with you."
+          "Thank you! Your project inquiry has been received. Our team will review your objectives and connect with you."
         );
       }
     } catch {
@@ -163,6 +268,7 @@ export const ContactFormSection: React.FC = () => {
         "A network connection error occurred. Please verify your internet connection or email us directly."
       );
     } finally {
+      isSubmittingRef.current = false;
       setIsSubmitting(false);
     }
   };

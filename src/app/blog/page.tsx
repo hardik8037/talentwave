@@ -4,7 +4,7 @@ import { BlogHero } from "@/components/blog/blog-hero";
 import { BlogFeatured } from "@/components/blog/blog-featured";
 import { BlogCategoriesAndGrid } from "@/components/blog/blog-categories-and-grid";
 import { BlogNewsletter } from "@/components/blog/blog-newsletter";
-import { getAllPublishedArticles, getFeaturedArticle } from "@/data/blog";
+import { getBlogCatalogFromSource } from "@/lib/cms";
 import { siteConfig } from "@/config/site";
 
 export const metadata: Metadata = {
@@ -31,9 +31,9 @@ export const metadata: Metadata = {
   },
 };
 
-export default function BlogIndexPage() {
-  const publishedArticles = getAllPublishedArticles();
-  const featuredArticle = getFeaturedArticle();
+export default async function BlogIndexPage() {
+  const { articles, featuredArticle, filterLabels } =
+    await getBlogCatalogFromSource();
 
   return (
     <main className="relative min-h-screen bg-[#08090B] text-primary-text selection:bg-[#0CC0FD]/30 selection:text-white overflow-x-hidden">
@@ -44,7 +44,7 @@ export default function BlogIndexPage() {
       {featuredArticle && <BlogFeatured article={featuredArticle} />}
 
       {/* 03 & 04. CATEGORIES FILTER & ARTICLE GRID */}
-      <BlogCategoriesAndGrid articles={publishedArticles} />
+      <BlogCategoriesAndGrid articles={articles} categories={filterLabels} />
 
       {/* 05. NEWSLETTER CTA */}
       <BlogNewsletter />

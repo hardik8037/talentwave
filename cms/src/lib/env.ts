@@ -50,6 +50,8 @@ const envSchema = z
         (value) => !value.includes("REPLACE_WITH"),
         "PAYLOAD_SECRET must not use a placeholder value."
       ),
+    TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).max(5).prefault(1),
+    TRUST_CLOUDFLARE_HEADERS: booleanString,
     ...r2SchemaFields,
   })
   .superRefine((data, ctx) => {
@@ -114,6 +116,8 @@ export function parseEnv(rawEnv: NodeJS.ProcessEnv | Record<string, string | und
     PAYLOAD_DATABASE_URL: rawEnv.PAYLOAD_DATABASE_URL,
     PAYLOAD_DB_PUSH: rawEnv.PAYLOAD_DB_PUSH,
     PAYLOAD_SECRET: rawEnv.PAYLOAD_SECRET,
+    TRUSTED_PROXY_HOPS: rawEnv.TRUSTED_PROXY_HOPS,
+    TRUST_CLOUDFLARE_HEADERS: rawEnv.TRUST_CLOUDFLARE_HEADERS,
     R2_ENABLED: rawEnv.R2_ENABLED,
     R2_ACCOUNT_ID: rawEnv.R2_ACCOUNT_ID,
     R2_BUCKET: rawEnv.R2_BUCKET,
@@ -144,4 +148,39 @@ export function getEnv(): CmsEnv {
 
   cachedEnv = parseEnv(process.env);
   return cachedEnv;
+}
+
+/**
+ * Returns strict non-wildcard CORS & CSRF origins. Localhost origins are included only outside production.
+ */
+export function resolveCorsOrigins(env: CmsEnv): string[] {
+  const origins = new Set<string>();
+
+  const addOrigin = (rawUrl: string) => {
+    try {
+      const parsed = new URL(rawUrl);
+      if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+        origins.add(parsed.origin);
+      }
+    } catch {
+      // Ignore unparseable URL
+    }
+  };
+
+  addOrigin(env.NEXT_PUBLIC_CMS_URL);
+  addOrigin(env.NEXT_PUBLIC_SITE_URL);
+
+  if (env.NEXT_PUBLIC_SITE_URL.startsWith("https://talentwavedigital.com")) {
+    origins.add("https://talentwavedigital.com");
+    origins.add("https://www.talentwavedigital.com");
+  }
+
+  if (env.NODE_ENV !== "production") {
+    origins.add("http://localhost:3000");
+    origins.add("http://127.0.0.1:3000");
+    origins.add("http://localhost:3001");
+    origins.add("http://127.0.0.1:3001");
+  }
+
+  return [...origins].filter((origin) => origin !== "*");
 }

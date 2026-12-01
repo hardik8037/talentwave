@@ -111,3 +111,47 @@ export function getCmsConfig(
     requestTimeoutMs,
   };
 }
+
+/**
+ * Resolves the public browser-safe CMS origin without leaking build-time internal API URLs or secrets.
+ */
+export function getPublicCmsOrigin(): string {
+  const rawCmsOrigin = (
+    process.env.NEXT_PUBLIC_CMS_URL ??
+    (process.env.NODE_ENV === "production"
+      ? "https://cms.talentwavedigital.com"
+      : "http://localhost:3001")
+  ).trim();
+
+  const { cmsOrigin } = normalizeCmsApiUrl(rawCmsOrigin);
+  return cmsOrigin;
+}
+
+/**
+ * Resolves the public unauthenticated inquiry submission endpoint for static client forms.
+ * Reads only NEXT_PUBLIC_* variables so zero server configuration or secrets enter client bundles.
+ */
+export function getPublicInquiryEndpoint(overrideUrl?: string): string {
+  const explicitEndpoint = (
+    overrideUrl ??
+    process.env.NEXT_PUBLIC_INQUIRY_API_URL ??
+    ""
+  ).trim();
+
+  if (explicitEndpoint) {
+    try {
+      const parsed = new URL(explicitEndpoint);
+      if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+        return parsed.toString().replace(/\/+$/, "");
+      }
+    } catch {
+      throw new CmsClientError(
+        "NEXT_PUBLIC_INQUIRY_API_URL must be a valid HTTP or HTTPS URL.",
+        "CONFIG_ERROR"
+      );
+    }
+  }
+
+  const { apiBaseUrl } = normalizeCmsApiUrl(getPublicCmsOrigin());
+  return `${apiBaseUrl}/inquiries`;
+}

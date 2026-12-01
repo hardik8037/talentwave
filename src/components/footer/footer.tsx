@@ -3,13 +3,38 @@ import Link from "next/link";
 import Image from "next/image";
 import { ArrowUpRight, Mail, Phone, MapPin } from "lucide-react";
 import { siteConfig } from "@/config/site";
-import { FOOTER_NAVIGATION, SERVICE_CATEGORIES } from "@/data/navigation";
+import {
+  FOOTER_NAVIGATION,
+  SERVICE_CATEGORIES,
+  type ServiceCategory,
+} from "@/data/navigation";
+import type { CmsMappedSiteConfig } from "@/lib/cms";
 import { StudioClock } from "@/components/footer/studio-clock";
 import { getSocialIcon } from "@/components/ui/social-icons";
 
-export const Footer: React.FC = () => {
+interface FooterProps {
+  serviceCategories?: ServiceCategory[];
+  site?: CmsMappedSiteConfig;
+}
+
+export const Footer: React.FC<FooterProps> = ({
+  serviceCategories = SERVICE_CATEGORIES,
+  site,
+}) => {
   const currentYear = new Date().getFullYear();
-  const verifiedSocialLinks = siteConfig.social.filter((s) => s.isVerified && Boolean(s.href));
+  const activeSite = site ?? siteConfig;
+  const verifiedSocialLinks = activeSite.social.filter(
+    (s) => s.isVerified && Boolean(s.href)
+  );
+  const logoSrc = site?.logoUrl ?? "/images/logo.png";
+  const logoAlt = site?.logoAlt ?? `${activeSite.name} Logo`;
+  const isRemoteLogo =
+    logoSrc.startsWith("http://") || logoSrc.startsWith("https://");
+  const growthItems = serviceCategories[0]?.items ?? [];
+  const creativeAndTechItems = [
+    ...(serviceCategories[1]?.items ?? []),
+    ...(serviceCategories[2]?.items ?? []),
+  ];
 
   return (
     <footer className="content-deferred w-full bg-[#08090B] border-t border-white/[0.08] pt-16 sm:pt-20 pb-12 overflow-hidden">
@@ -28,17 +53,18 @@ export const Footer: React.FC = () => {
                 {/* Official Logo Symbol — Only Show Logo */}
                 <div className="relative shrink-0 flex items-center justify-center">
                   <Image
-                    src="/images/logo.png"
-                    alt="Talentwave Digital Logo"
+                    src={logoSrc}
+                    alt={logoAlt}
                     width={72}
                     height={42}
+                    unoptimized={isRemoteLogo}
                     className="w-auto h-10 sm:h-12 object-contain transition-transform duration-300 group-hover:scale-105"
                   />
                 </div>
               </Link>
 
               <p className="font-body text-sm text-secondary-text mt-3 max-w-md leading-relaxed">
-                {siteConfig.description}
+                {activeSite.description}
               </p>
             </div>
 
@@ -47,15 +73,15 @@ export const Footer: React.FC = () => {
               {/* Studio Address — Clickable Google Maps Link */}
               <div>
                 <a
-                  href={siteConfig.studio.mapsUrl}
+                  href={activeSite.studio.mapsUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="group inline-flex items-start gap-3 text-xs sm:text-[13px] text-secondary-text hover:text-cyan transition-colors leading-relaxed"
-                  aria-label="Agency Office: 112 - Bhagwatinagar Society, Nr. Terapanth Bhavan, Udhna, Surat (Opens Google Maps in new tab)"
+                  aria-label={`Agency Office: ${activeSite.studio.address} (Opens Google Maps in new tab)`}
                 >
                   <MapPin className="w-4 h-4 text-cyan shrink-0 mt-0.5 group-hover:scale-110 transition-transform" />
                   <span className="group-hover:underline underline-offset-2">
-                    {siteConfig.studio.address}
+                    {activeSite.studio.address}
                   </span>
                 </a>
               </div>
@@ -63,13 +89,13 @@ export const Footer: React.FC = () => {
               {/* Studio Phone — Clickable tel: link */}
               <div>
                 <a
-                  href={siteConfig.contact.phoneLink}
+                  href={activeSite.contact.phoneLink}
                   className="group inline-flex items-center gap-3 text-xs sm:text-[13px] font-mono text-secondary-text hover:text-cyan transition-colors"
-                  aria-label={`Call Talentwave Digital at ${siteConfig.contact.phoneDisplay}`}
+                  aria-label={`Call ${activeSite.name} at ${activeSite.contact.phoneDisplay}`}
                 >
                   <Phone className="w-4 h-4 text-cyan shrink-0 group-hover:scale-110 transition-transform" />
                   <span className="font-medium group-hover:underline underline-offset-2">
-                    {siteConfig.contact.phoneDisplay}
+                    {activeSite.contact.phoneDisplay}
                   </span>
                 </a>
               </div>
@@ -77,20 +103,23 @@ export const Footer: React.FC = () => {
               {/* Studio Email — Clickable mailto: link */}
               <div>
                 <a
-                  href={siteConfig.contact.emailLink}
+                  href={activeSite.contact.emailLink}
                   className="group inline-flex items-center gap-3 text-xs sm:text-[13px] font-mono text-secondary-text hover:text-cyan transition-colors"
-                  aria-label={`Email Talentwave Digital at ${siteConfig.contact.email}`}
+                  aria-label={`Email ${activeSite.name} at ${activeSite.contact.email}`}
                 >
                   <Mail className="w-4 h-4 text-cyan shrink-0 group-hover:scale-110 transition-transform" />
                   <span className="group-hover:underline underline-offset-2">
-                    {siteConfig.contact.email}
+                    {activeSite.contact.email}
                   </span>
                 </a>
               </div>
 
               {/* IST Studio Operations Clock */}
               <div className="pt-2">
-                <StudioClock />
+                <StudioClock
+                  timezone={activeSite.studio.timezone}
+                  timezoneLabel={activeSite.studio.timezoneLabel}
+                />
               </div>
 
               {/* Official Social Channels with Symbols (Below Studio IST) */}
@@ -141,7 +170,7 @@ export const Footer: React.FC = () => {
               02 / Growth
             </span>
             <ul className="space-y-3">
-              {SERVICE_CATEGORIES[0].items.map((item) => (
+              {growthItems.map((item) => (
                 <li key={item.href}>
                   <Link
                     href={item.href}
@@ -160,7 +189,7 @@ export const Footer: React.FC = () => {
               03 / Creative & Tech
             </span>
             <ul className="space-y-3">
-              {[...SERVICE_CATEGORIES[1].items, ...SERVICE_CATEGORIES[2].items].map((item) => (
+              {creativeAndTechItems.map((item) => (
                 <li key={item.href}>
                   <Link
                     href={item.href}
@@ -179,11 +208,11 @@ export const Footer: React.FC = () => {
         {/* Bottom Bar: Copyright, Legal & Social */}
         <div className="pt-8 border-t border-white/[0.08] flex flex-col sm:flex-row items-center justify-between gap-6 text-xs text-secondary-text">
           <div className="font-mono text-[11px] sm:text-xs">
-            © {currentYear} TALENTWAVE DIGITAL. All rights reserved.
+            {site?.footerText ?? `© ${currentYear} ${activeSite.name.toUpperCase()}. All rights reserved.`}
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-6">
-            {siteConfig.legal.map((item) => (
+            {activeSite.legal.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}

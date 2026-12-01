@@ -109,6 +109,9 @@ export const Media: CollectionConfig = {
         if (typeof req.context.mediaSha256 === "string") {
           nextData.sha256 = req.context.mediaSha256;
         }
+        if (nextData.isDecorative === true && typeof nextData.altText !== "string") {
+          nextData.altText = "";
+        }
         return nextData;
       },
     ],
@@ -117,14 +120,36 @@ export const Media: CollectionConfig = {
   },
   fields: [
     {
+      name: "isDecorative",
+      label: "Decorative Image (Allow Empty Alt)",
+      type: "checkbox",
+      defaultValue: false,
+      admin: {
+        position: "sidebar",
+        description:
+          "Enable ONLY for purely decorative visuals so screen readers ignore them.",
+      },
+    },
+    {
       name: "altText",
       label: "Alt Text",
       type: "text",
-      required: true,
       maxLength: 220,
+      validate: (
+        value: unknown,
+        { siblingData }: { siblingData?: Record<string, unknown> }
+      ) => {
+        if (siblingData?.isDecorative === true) {
+          return true;
+        }
+        if (typeof value !== "string" || value.trim().length < 3) {
+          return "Meaningful Alt Text (minimum 3 characters) is required unless marked decorative.";
+        }
+        return true;
+      },
       admin: {
         description:
-          "Concise accessible description for screen readers and SEO (required).",
+          "Concise accessible description for screen readers and SEO (required unless marked decorative).",
       },
     },
     {

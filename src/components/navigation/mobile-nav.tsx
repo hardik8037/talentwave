@@ -4,8 +4,8 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { ChevronDown, ArrowRight, Phone, Mail, MapPin } from "lucide-react";
-import { MAIN_NAV_ITEMS, SERVICE_CATEGORIES } from "@/data/navigation";
-import { siteConfig } from "@/config/site";
+import { MAIN_NAV_ITEMS, SERVICE_CATEGORIES, type ServiceCategory } from "@/data/navigation";
+import { siteConfig, type SiteConfig } from "@/config/site";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { getSocialIcon } from "@/components/ui/social-icons";
@@ -16,6 +16,8 @@ interface MobileNavProps {
   onClose: () => void;
   activePath: string;
   triggerRef?: React.RefObject<HTMLButtonElement | null>;
+  serviceCategories?: ServiceCategory[];
+  site?: SiteConfig;
 }
 
 export const MobileNav: React.FC<MobileNavProps> = ({
@@ -23,6 +25,8 @@ export const MobileNav: React.FC<MobileNavProps> = ({
   onClose,
   activePath,
   triggerRef,
+  serviceCategories = SERVICE_CATEGORIES,
+  site = siteConfig,
 }) => {
   const [isServicesExpanded, setIsServicesExpanded] = React.useState(false);
   const [isMounted, setIsMounted] = React.useState(false);
@@ -135,7 +139,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({
                         <ArrowRight className="w-3.5 h-3.5" />
                       </Link>
 
-                      {SERVICE_CATEGORIES.map((category) => (
+                      {serviceCategories.map((category) => (
                         <div key={category.category} className="space-y-3">
                           <span className="font-mono text-[10px] text-tertiary-text uppercase tracking-wider block font-medium">
                             {category.category}
@@ -211,33 +215,33 @@ export const MobileNav: React.FC<MobileNavProps> = ({
         {/* Official Verified Clickable Contact Details */}
         <div className="pt-4 border-t border-white/[0.06] space-y-2.5 text-xs font-mono text-secondary-text">
           <a
-            href="tel:+919099720922"
+            href={site.contact.phoneLink}
             className="flex items-center gap-2 hover:text-cyan transition-colors"
           >
             <Phone className="w-3.5 h-3.5 text-cyan shrink-0" />
-            <span>+91 90997 20922</span>
+            <span>{site.contact.phoneDisplay}</span>
           </a>
           <a
-            href="mailto:talentwaveagencyltd@gmail.com"
+            href={site.contact.emailLink}
             className="flex items-center gap-2 hover:text-cyan transition-colors"
           >
             <Mail className="w-3.5 h-3.5 text-cyan shrink-0" />
-            <span>talentwaveagencyltd@gmail.com</span>
+            <span>{site.contact.email}</span>
           </a>
           <a
-            href="https://www.google.com/maps/search/?api=1&query=112%20Bhagwatinagar%20Society%2C%20Nr.%20Terapanth%20Bhavan%2C%20Udhna%2C%20Surat"
+            href={site.studio.mapsUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-start gap-2 hover:text-cyan transition-colors"
           >
             <MapPin className="w-3.5 h-3.5 text-cyan shrink-0 mt-0.5" />
-            <span className="leading-tight">112 - Bhagwatinagar Society, Nr. Terapanth Bhavan, Udhna, Surat</span>
+            <span className="leading-tight">{site.studio.address}</span>
           </a>
         </div>
 
         {/* Official Social Channels with Symbols */}
         <div className="pt-3 border-t border-white/[0.06] flex items-center gap-3">
-          {siteConfig.social
+          {site.social
             .filter((s) => s.isVerified && s.href)
             .map((item) => (
               <a

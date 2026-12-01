@@ -1,6 +1,8 @@
 export {
   CmsClientError,
   getCmsConfig,
+  getPublicCmsOrigin,
+  getPublicInquiryEndpoint,
   isCmsIntegrationEnabled,
   type CmsRuntimeConfig,
 } from "./config";
@@ -20,6 +22,7 @@ export {
 export {
   buildServiceCategoriesFromCms,
   formatCmsDateUtc,
+  getRelatedArticlesFromList,
   mapCmsBlogPostToArticle,
   mapCmsCategoriesToFilterTabs,
   mapCmsServiceToServiceItem,

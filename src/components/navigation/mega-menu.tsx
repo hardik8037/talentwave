@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { ArrowRight, Sparkles } from "lucide-react";
-import { SERVICE_CATEGORIES } from "@/data/navigation";
+import { SERVICE_CATEGORIES, type ServiceCategory } from "@/data/navigation";
 import { Badge } from "@/components/ui/badge";
 
 interface MegaMenuProps {
@@ -11,6 +11,7 @@ interface MegaMenuProps {
   onClose: () => void;
   onMouseEnter?: () => void;
   onMouseLeave?: () => void;
+  serviceCategories?: ServiceCategory[];
 }
 
 export const MegaMenu: React.FC<MegaMenuProps> = ({
@@ -18,6 +19,7 @@ export const MegaMenu: React.FC<MegaMenuProps> = ({
   onClose,
   onMouseEnter,
   onMouseLeave,
+  serviceCategories = SERVICE_CATEGORIES,
 }) => {
   const menuRef = React.useRef<HTMLDivElement>(null);
 
@@ -71,7 +73,7 @@ export const MegaMenu: React.FC<MegaMenuProps> = ({
 
         {/* 3 Strategic Categories Grid */}
         <div className="grid grid-cols-3 gap-6">
-          {SERVICE_CATEGORIES.map((cat, idx) => (
+          {serviceCategories.map((cat, idx) => (
             <div key={cat.category} className="space-y-3.5">
               {/* Category Header */}
               <div className="flex items-center gap-2 pb-2.5 border-b border-white/[0.08]">
