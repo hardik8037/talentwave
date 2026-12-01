@@ -1,5 +1,41 @@
-import { Forbidden, type CollectionBeforeChangeHook } from "payload";
+import {
+  Forbidden,
+  type CollectionBeforeChangeHook,
+  type CollectionBeforeOperationHook,
+} from "payload";
 import { hasPermission, type AuthUserLike } from "@/lib/auth/permissions";
+
+/**
+ * Sets a default relationship `depth` for unauthenticated public read operations
+ * without affecting explicit `?depth=` queries, `overrideAccess: true` server calls,
+ * or authenticated Payload Admin API requests.
+ */
+export function createPublicReadDefaultDepthHook(
+  defaultDepth = 0
+): CollectionBeforeOperationHook {
+  return ({ args, operation, overrideAccess, req }) => {
+    if (
+      (operation === "read" || operation === "find" || operation === "findByID") &&
+      !overrideAccess &&
+      !req.user
+    ) {
+      const requestedDepth = (args as { depth?: unknown }).depth;
+      if (
+        requestedDepth === undefined ||
+        requestedDepth === null ||
+        requestedDepth === "" ||
+        (typeof requestedDepth === "number" && Number.isNaN(requestedDepth))
+      ) {
+        return {
+          ...args,
+          depth: defaultDepth,
+        };
+      }
+    }
+
+    return args;
+  };
+}
 
 export const EDITORIAL_STATUSES = [
   "draft",

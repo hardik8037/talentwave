@@ -8,7 +8,10 @@ import {
   createCollectionAuditAfterChangeHook,
   createCollectionAuditAfterDeleteHook,
 } from "@/lib/audit/logger";
-import { createEditorialBeforeChangeHook } from "@/lib/workflow/editorial";
+import {
+  createEditorialBeforeChangeHook,
+  createPublicReadDefaultDepthHook,
+} from "@/lib/workflow/editorial";
 import { createLegacyIdField } from "@/fields/legacy";
 import { createSlugField } from "@/fields/slug";
 import { createEditorialFields } from "@/fields/editorial";
@@ -73,6 +76,7 @@ export const Services: CollectionConfig = {
   },
   access: buildEditorialCollectionAccess("services"),
   hooks: {
+    beforeOperation: [createPublicReadDefaultDepthHook(0)],
     beforeChange: [createEditorialBeforeChangeHook()],
     afterChange: [createCollectionAuditAfterChangeHook("Service")],
     afterDelete: [createCollectionAuditAfterDeleteHook("Service")],

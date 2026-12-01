@@ -1175,4 +1175,251 @@ describe("Talentwave Digital CMS — Phase 2 Security, RBAC & Workflow Integrati
     const entries = await fs.readdir(mediaUploadDir);
     assert.ok(entries.length >= 1);
   });
+
+  test("9. Public Services API defaults to depth=0, preserves fields/pagination, and never expands publishedBy user details", async () => {
+    const pngBytes = await sharp({
+      create: {
+        width: 24,
+        height: 24,
+        channels: 4,
+        background: { r: 12, g: 192, b: 253, alpha: 1 },
+      },
+    })
+      .png()
+      .toBuffer();
+
+    const mediaForm = new FormData();
+    mediaForm.append(
+      "_payload",
+      JSON.stringify({ altText: "Service depth verification visual" })
+    );
+    mediaForm.append(
+      "file",
+      new Blob([new Uint8Array(pngBytes)], { type: "image/png" }),
+      `svc-depth-${RUN_ID}.png`
+    );
+    const mediaRes = await callRest("POST", "/media", ["media"], {
+      cookie: ownerCookie,
+      body: mediaForm,
+    });
+    assert.equal(mediaRes.status, 201);
+    const mediaJson = (await mediaRes.json()) as { doc: { id: string } };
+    const mediaId = mediaJson.doc.id;
+
+    let relatedSvcId = "";
+    let primarySvcId = "";
+
+    try {
+      const relatedSvc = await payload.create({
+        collection: "services",
+        data: {
+          title: `Related Depth Target ${RUN_ID}`,
+          slug: `related-depth-${RUN_ID}`,
+          shortDescription: "Sibling service used to verify default depth=0 behavior.",
+          fullDescription: minimalLexicalDoc("Related service detail."),
+          editorialStatus: "published",
+        },
+        user: ownerDoc,
+        overrideAccess: false,
+      });
+      relatedSvcId = String(relatedSvc.id);
+
+      const primarySvc = await payload.create({
+        collection: "services",
+        data: {
+          title: `Public Depth Verified Service ${RUN_ID}`,
+          shortTitle: "Depth Verified",
+          slug: `public-depth-${RUN_ID}`,
+          category: "Creative & Engineering",
+          shortDescription: "Verifies depth=0 default while preserving all service fields.",
+          heroSupportingCopy: "Editorial engineering with strict public API privacy.",
+          heroCapabilities: [{ capability: "Zero-leak API" }],
+          fullDescription: minimalLexicalDoc("Full service specification."),
+          featuredImage: mediaId,
+          challenges: [
+            {
+              title: "Over-fetching user metadata",
+              symptom: "Nested account expansion",
+              description: "Prevent default depth expansion from leaking account details.",
+            },
+          ],
+          features: [
+            {
+              title: "Scoped Depth Default",
+              description: "Defaults public reads to depth=0.",
+              tags: [{ tag: "security" }],
+            },
+          ],
+          deliverables: [
+            {
+              title: "Hardened API Contract",
+              category: "Backend",
+              format: "JSON",
+              description: "Consistent REST contract.",
+              items: [{ item: "Unexpanded publishedBy" }],
+            },
+          ],
+          processSteps: [
+            {
+              stepNumber: "01",
+              title: "Audit",
+              tagline: "Inspect defaults",
+              description: "Review collection access and depth behavior.",
+              outcome: "Zero private user fields exposed.",
+            },
+          ],
+          benefits: [
+            {
+              title: "Privacy",
+              description: "Protects internal user emails and roles.",
+              practicalValue: "Safe public catalog API.",
+            },
+          ],
+          faqs: [
+            {
+              question: "Are FAQs preserved at depth=0?",
+              answer: "Yes, nested arrays and groups remain intact.",
+            },
+          ],
+          relatedServices: [relatedSvcId],
+          editorialStatus: "published",
+          seo: {
+            seoTitle: `Depth Verified Service SEO ${RUN_ID}`,
+            metaDescription: "SEO metadata remains intact at default depth=0.",
+          },
+        },
+        user: ownerDoc,
+        overrideAccess: false,
+      });
+      primarySvcId = String(primarySvc.id);
+
+      // 1. Default unauthenticated GET /api/services (no depth parameter)
+      const publicListRes = await callRest(
+        "GET",
+        `/services?where[slug][equals]=public-depth-${RUN_ID}`,
+        ["services"]
+      );
+      assert.equal(publicListRes.status, 200);
+      const publicListJson = (await publicListRes.json()) as {
+        docs: Array<Record<string, unknown>>;
+        totalDocs: number;
+        limit: number;
+        totalPages: number;
+        page: number;
+        pagingCounter: number;
+        hasPrevPage: boolean;
+        hasNextPage: boolean;
+      };
+      assert.equal(publicListJson.totalDocs, 1);
+      assert.equal(typeof publicListJson.limit, "number");
+      assert.equal(typeof publicListJson.totalPages, "number");
+      assert.equal(typeof publicListJson.page, "number");
+      assert.equal(typeof publicListJson.pagingCounter, "number");
+      assert.equal(typeof publicListJson.hasPrevPage, "boolean");
+      assert.equal(typeof publicListJson.hasNextPage, "boolean");
+
+      const listDoc = publicListJson.docs[0];
+      assert.ok(listDoc);
+      assert.equal(listDoc.title, `Public Depth Verified Service ${RUN_ID}`);
+      assert.equal(listDoc.publishedBy, ownerDoc.id);
+      assert.equal(typeof listDoc.publishedBy, "string");
+      assert.equal(listDoc.featuredImage, mediaId);
+      assert.equal(typeof listDoc.featuredImage, "string");
+      assert.deepEqual(listDoc.relatedServices, [relatedSvcId]);
+      assert.equal((listDoc.faqs as Array<{ question: string }>)?.[0]?.question, "Are FAQs preserved at depth=0?");
+      assert.equal((listDoc.seo as { seoTitle?: string })?.seoTitle, `Depth Verified Service SEO ${RUN_ID}`);
+      assert.equal((listDoc.challenges as Array<{ title: string }>)?.length, 1);
+      assert.equal((listDoc.features as Array<{ title: string }>)?.length, 1);
+      assert.equal((listDoc.deliverables as Array<{ title: string }>)?.length, 1);
+      assert.equal((listDoc.processSteps as Array<{ title: string }>)?.length, 1);
+      assert.equal((listDoc.benefits as Array<{ title: string }>)?.length, 1);
+
+      const listSerialized = JSON.stringify(publicListJson);
+      assert.equal(listSerialized.includes(ownerDoc.email), false);
+      assert.equal(listSerialized.includes('"role":"OWNER"'), false);
+
+      // 2. Default unauthenticated GET /api/services/:id (no depth parameter)
+      const publicByIdRes = await callRest(
+        "GET",
+        `/services/${primarySvcId}`,
+        ["services", primarySvcId]
+      );
+      assert.equal(publicByIdRes.status, 200);
+      const publicByIdJson = (await publicByIdRes.json()) as Record<string, unknown>;
+      assert.equal(publicByIdJson.publishedBy, ownerDoc.id);
+      assert.equal(typeof publicByIdJson.publishedBy, "string");
+      assert.equal(publicByIdJson.featuredImage, mediaId);
+      assert.deepEqual(publicByIdJson.relatedServices, [relatedSvcId]);
+
+      // 3. Explicit depth=1 still resolves service media/relatedServices without expanding publishedBy
+      const explicitDepthRes = await callRest(
+        "GET",
+        `/services?where[slug][equals]=public-depth-${RUN_ID}&depth=1`,
+        ["services"]
+      );
+      assert.equal(explicitDepthRes.status, 200);
+      const explicitDepthJson = (await explicitDepthRes.json()) as {
+        docs: Array<Record<string, unknown>>;
+      };
+      const depthDoc = explicitDepthJson.docs[0];
+      assert.ok(depthDoc);
+      assert.equal(depthDoc.publishedBy, ownerDoc.id);
+      assert.equal(typeof depthDoc.publishedBy, "string");
+      assert.equal(typeof depthDoc.featuredImage, "object");
+      assert.equal(
+        typeof (depthDoc.relatedServices as Array<unknown>)?.[0],
+        "object"
+      );
+      const depthSerialized = JSON.stringify(explicitDepthJson);
+      assert.equal(depthSerialized.includes(ownerDoc.email), false);
+      assert.equal(depthSerialized.includes('"role":"OWNER"'), false);
+
+      // 4. Unauthenticated GraphQL query cannot read private user fields through publishedBy
+      const gqlService = await callGraphql(
+        `query { Services(where: { slug: { equals: "public-depth-${RUN_ID}" } }) { docs { id title publishedBy { id email role } } } }`
+      );
+      const gqlSerialized = JSON.stringify(gqlService.json);
+      assert.equal(gqlSerialized.includes(ownerDoc.email), false);
+      assert.equal(gqlSerialized.includes("OWNER"), false);
+
+      // 5. Authenticated Admin API retains Payload default depth behavior unmodified
+      const adminByIdRes = await callRest(
+        "GET",
+        `/services/${primarySvcId}`,
+        ["services", primarySvcId],
+        { cookie: ownerCookie }
+      );
+      assert.equal(adminByIdRes.status, 200);
+      const adminByIdJson = (await adminByIdRes.json()) as Record<string, unknown>;
+      assert.equal(typeof adminByIdJson.publishedBy, "object");
+      assert.equal(
+        (adminByIdJson.publishedBy as { id?: string })?.id,
+        ownerDoc.id
+      );
+      assert.equal(typeof adminByIdJson.featuredImage, "object");
+    } finally {
+      if (primarySvcId) {
+        await payload.delete({
+          collection: "services",
+          id: primarySvcId,
+          overrideAccess: true,
+          context: { skipAudit: true },
+        });
+      }
+      if (relatedSvcId) {
+        await payload.delete({
+          collection: "services",
+          id: relatedSvcId,
+          overrideAccess: true,
+          context: { skipAudit: true },
+        });
+      }
+      await payload.delete({
+        collection: "media",
+        id: mediaId,
+        overrideAccess: true,
+        context: { skipAudit: true },
+      });
+    }
+  });
 });
