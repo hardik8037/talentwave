@@ -237,6 +237,10 @@ export const Users: CollectionConfig = {
     singular: "Team Member",
     plural: "Team Management",
   },
+  // Never expose email, role, permissions, or sessions when populated via relationships (e.g. publishedBy)
+  defaultPopulate: {
+    name: true,
+  },
   admin: {
     group: "Administration",
     useAsTitle: "name",

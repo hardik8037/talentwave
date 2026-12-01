@@ -1293,7 +1293,39 @@ describe("Talentwave Digital CMS — Phase 2 Security, RBAC & Workflow Integrati
       });
       primarySvcId = String(primarySvc.id);
 
-      // 1. Default unauthenticated GET /api/services (no depth parameter)
+      // 1. Default unauthenticated GET /api/services?limit=2 (exact public list query)
+      const publicLimitRes = await callRest(
+        "GET",
+        "/services?limit=2",
+        ["services"]
+      );
+      assert.equal(publicLimitRes.status, 200);
+      const publicLimitJson = (await publicLimitRes.json()) as {
+        docs: Array<Record<string, unknown>>;
+        limit: number;
+      };
+      assert.equal(publicLimitJson.limit, 2);
+      assert.ok(publicLimitJson.docs.length >= 1 && publicLimitJson.docs.length <= 2);
+      for (const svcDoc of publicLimitJson.docs) {
+        if (svcDoc.publishedBy !== null && svcDoc.publishedBy !== undefined) {
+          assert.equal(typeof svcDoc.publishedBy, "string");
+        }
+        if (Array.isArray(svcDoc.relatedServices)) {
+          for (const rel of svcDoc.relatedServices) {
+            assert.equal(typeof rel, "string");
+          }
+        }
+        if (svcDoc.featuredImage !== null && svcDoc.featuredImage !== undefined) {
+          assert.equal(typeof svcDoc.featuredImage, "string");
+        }
+      }
+      const publicLimitSerialized = JSON.stringify(publicLimitJson);
+      assert.equal(publicLimitSerialized.includes(ownerDoc.email), false);
+      assert.equal(publicLimitSerialized.includes('"role":'), false);
+      assert.equal(publicLimitSerialized.includes('"permissions":'), false);
+      assert.equal(publicLimitSerialized.includes('"sessions":'), false);
+
+      // 1b. Default unauthenticated GET /api/services filtered by slug (no depth parameter)
       const publicListRes = await callRest(
         "GET",
         `/services?where[slug][equals]=public-depth-${RUN_ID}`,
@@ -1382,7 +1414,34 @@ describe("Talentwave Digital CMS — Phase 2 Security, RBAC & Workflow Integrati
       assert.equal(gqlSerialized.includes(ownerDoc.email), false);
       assert.equal(gqlSerialized.includes("OWNER"), false);
 
-      // 5. Authenticated Admin API retains Payload default depth behavior unmodified
+      // 5. Authenticated Admin API retains Payload default depth behavior while projecting only safe user display fields
+      const adminLimitRes = await callRest(
+        "GET",
+        `/services?limit=2&where[slug][equals]=public-depth-${RUN_ID}`,
+        ["services"],
+        { cookie: ownerCookie }
+      );
+      assert.equal(adminLimitRes.status, 200);
+      const adminLimitJson = (await adminLimitRes.json()) as {
+        docs: Array<Record<string, unknown>>;
+      };
+      const adminListDoc = adminLimitJson.docs[0];
+      assert.ok(adminListDoc);
+      assert.equal(typeof adminListDoc.publishedBy, "object");
+      assert.equal(
+        (adminListDoc.publishedBy as { id?: string })?.id,
+        ownerDoc.id
+      );
+      assert.equal(
+        (adminListDoc.publishedBy as { name?: string })?.name,
+        "Test Workspace Owner"
+      );
+      const adminPublishedBy = adminListDoc.publishedBy as Record<string, unknown>;
+      assert.equal(adminPublishedBy.email, undefined);
+      assert.equal(adminPublishedBy.role, undefined);
+      assert.equal(adminPublishedBy.permissions, undefined);
+      assert.equal(adminPublishedBy.sessions, undefined);
+
       const adminByIdRes = await callRest(
         "GET",
         `/services/${primarySvcId}`,
@@ -1396,6 +1455,10 @@ describe("Talentwave Digital CMS — Phase 2 Security, RBAC & Workflow Integrati
         (adminByIdJson.publishedBy as { id?: string })?.id,
         ownerDoc.id
       );
+      assert.equal((adminByIdJson.publishedBy as Record<string, unknown>).email, undefined);
+      assert.equal((adminByIdJson.publishedBy as Record<string, unknown>).role, undefined);
+      assert.equal((adminByIdJson.publishedBy as Record<string, unknown>).permissions, undefined);
+      assert.equal((adminByIdJson.publishedBy as Record<string, unknown>).sessions, undefined);
       assert.equal(typeof adminByIdJson.featuredImage, "object");
     } finally {
       if (primarySvcId) {
