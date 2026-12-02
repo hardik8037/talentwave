@@ -3,6 +3,11 @@ import Link from "next/link";
 import { ArrowUpRight, CheckCircle2 } from "lucide-react";
 import { LiquidGlassPanel } from "@/components/ui/liquid-glass";
 import { ScrollReveal } from "@/components/ui/scroll-reveal";
+import type { CmsPageBlockByType } from "@/lib/cms";
+
+interface WhyTalentwaveProps {
+  section?: CmsPageBlockByType<"principleRows">;
+}
 
 interface WhyPrinciple {
   num: string;
@@ -49,7 +54,24 @@ const PRINCIPLES: WhyPrinciple[] = [
   },
 ];
 
-export const WhyTalentwave: React.FC = () => {
+export const WhyTalentwave: React.FC<WhyTalentwaveProps> = ({ section }) => {
+  const eyebrow = section?.eyebrow?.trim() || "WHY PARTNER WITH US";
+  const sectionTag = section?.sectionTag?.trim() || "05 / THE DIFFERENCE";
+  const customHeading = section?.heading?.trim();
+  const description =
+    section?.description?.trim() ||
+    "Digital marketing works better when the right people, creative thinking and technology work together.";
+
+  const principles: WhyPrinciple[] =
+    section?.items && section.items.length > 0
+      ? section.items.map((item, idx) => ({
+          num: item.stepLabel?.trim() || String(idx + 1).padStart(2, "0"),
+          title: item.title,
+          statement: item.statement?.trim() || item.tag?.trim() || "",
+          details: item.description,
+        }))
+      : PRINCIPLES;
+
   return (
     <section
       id="why-talentwave"
@@ -63,12 +85,12 @@ export const WhyTalentwave: React.FC = () => {
             <div className="flex items-center gap-3">
               <span className="w-2 h-2 rounded-full bg-cyan" />
               <span className="font-mono text-xs uppercase tracking-[0.28em] text-cyan font-semibold">
-                WHY PARTNER WITH US
+                {eyebrow}
               </span>
             </div>
 
             <span className="font-mono text-xs text-tertiary-text tracking-widest">
-              05 / THE DIFFERENCE
+              {sectionTag}
             </span>
           </div>
         </ScrollReveal>
@@ -79,24 +101,31 @@ export const WhyTalentwave: React.FC = () => {
               id="why-heading"
               className="font-display text-3xl sm:text-5xl lg:text-6xl xl:text-7xl font-bold tracking-tight text-primary-text leading-[1.08]"
             >
-              One team. A{" "}
-              <span className="font-editorial italic font-normal text-cyan">
-                clearer way to grow
-              </span>
-              .
+              {!customHeading ||
+              customHeading === "One team. A clearer way to grow." ? (
+                <>
+                  One team. A{" "}
+                  <span className="font-editorial italic font-normal text-cyan">
+                    clearer way to grow
+                  </span>
+                  .
+                </>
+              ) : (
+                customHeading
+              )}
             </h2>
           </div>
 
           <div className="lg:col-span-4 lg:pt-3">
             <p className="font-body text-secondary-text text-base sm:text-lg leading-relaxed">
-              Digital marketing works better when the right people, creative thinking and technology work together.
+              {description}
             </p>
           </div>
         </ScrollReveal>
 
         {/* Distinct Editorial Matrix: Staggered Full-Width Row Grid */}
         <div className="space-y-4">
-          {PRINCIPLES.map((item, idx) => (
+          {principles.map((item, idx) => (
             <ScrollReveal key={item.num} direction="up" delay={idx * 70}>
               <LiquidGlassPanel
                 as="article"

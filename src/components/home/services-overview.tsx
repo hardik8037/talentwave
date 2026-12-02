@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowUpRight, CheckCircle2, ChevronLeft, ChevronRight } from "lucide-react";
 import { ScrollReveal } from "@/components/ui/scroll-reveal";
 import { cn } from "@/lib/utils";
+import type { CmsPageBlockByType } from "@/lib/cms";
 
 interface ServiceCategory {
   id: string;
@@ -296,7 +297,48 @@ const ServiceFlipCard: React.FC<ServiceFlipCardProps> = ({
   );
 };
 
-export const ServicesOverview: React.FC = () => {
+interface ServicesOverviewProps {
+  section?: CmsPageBlockByType<"featureGrid">;
+}
+
+export const ServicesOverview: React.FC<ServicesOverviewProps> = ({
+  section,
+}) => {
+  const categories: ServiceCategory[] = React.useMemo(() => {
+    if (!section?.items || section.items.length === 0) {
+      return SERVICE_CATEGORIES;
+    }
+    return section.items.map((item, idx) => {
+      const fallback = SERVICE_CATEGORIES[idx] ?? SERVICE_CATEGORIES[0];
+      const highlightLabels = (item.highlights ?? [])
+        .map((h) => h.label)
+        .filter(Boolean);
+      return {
+        id: item.id || fallback.id || `category-${idx}`,
+        number: item.stepLabel?.trim() || String(idx + 1).padStart(2, "0"),
+        tagline: item.tag?.trim() || fallback.tagline,
+        title: item.title || fallback.title,
+        description: item.description || fallback.description,
+        services:
+          fallback.services.length > 0 ? fallback.services : highlightLabels,
+        impact: item.businessImpact?.trim() || fallback.impact,
+        pillars:
+          highlightLabels.length > 0 ? highlightLabels : fallback.pillars,
+        href: item.href?.trim() || fallback.href,
+      };
+    });
+  }, [section]);
+
+  const eyebrow = section?.eyebrow?.trim() || "OUR CORE SERVICES";
+  const sectionTag = section?.sectionTag?.trim() || "02 / WHAT WE DO";
+  const customTitle = section?.sectionTitle?.trim();
+  const description =
+    section?.sectionDescription?.trim() ||
+    "From reaching the right audience to building a stronger digital presence, we bring the services businesses need together.";
+  const linkLabel =
+    section?.primaryLinkLabel?.trim() || "View All Capabilities";
+  const linkHref = section?.primaryLinkHref?.trim() || "/services";
+
   const [activeIndex, setActiveIndex] = React.useState(0);
   const carouselRef = React.useRef<HTMLDivElement>(null);
   const cardRefs = React.useRef<(HTMLDivElement | null)[]>([]);
@@ -322,7 +364,7 @@ export const ServicesOverview: React.FC = () => {
     const firstCard = cardRefs.current[0];
     const cardWidth = firstCard ? firstCard.offsetWidth + 16 : 300;
     const newIndex = Math.min(
-      SERVICE_CATEGORIES.length - 1,
+      categories.length - 1,
       Math.max(0, Math.round(scrollLeft / cardWidth))
     );
     if (newIndex !== activeIndex) {
@@ -343,12 +385,12 @@ export const ServicesOverview: React.FC = () => {
             <div className="flex items-center gap-3">
               <span className="w-2 h-2 rounded-full bg-cyan" />
               <span className="font-mono text-xs uppercase tracking-[0.28em] text-cyan font-semibold">
-                OUR CORE SERVICES
+                {eyebrow}
               </span>
             </div>
 
             <span className="font-mono text-xs text-tertiary-text tracking-widest">
-              02 / WHAT WE DO
+              {sectionTag}
             </span>
           </div>
         </ScrollReveal>
@@ -359,17 +401,26 @@ export const ServicesOverview: React.FC = () => {
               id="services-heading"
               className="font-display text-3xl sm:text-5xl lg:text-6xl xl:text-7xl font-bold tracking-tight text-primary-text leading-[1.08]"
             >
-              Everything your business needs to{" "}
-              <span className="font-editorial italic font-normal text-cyan">
-                grow online
-              </span>
-              .
+              {!customTitle ||
+              customTitle === "Connected capabilities built for growth." ||
+              customTitle ===
+                "Everything your business needs to grow online." ? (
+                <>
+                  Everything your business needs to{" "}
+                  <span className="font-editorial italic font-normal text-cyan">
+                    grow online
+                  </span>
+                  .
+                </>
+              ) : (
+                customTitle
+              )}
             </h2>
           </div>
 
           <div className="lg:col-span-4">
             <p className="font-body text-secondary-text text-base sm:text-lg leading-relaxed">
-              From reaching the right audience to building a stronger digital presence, we bring the services businesses need together.
+              {description}
             </p>
           </div>
         </ScrollReveal>
@@ -382,7 +433,7 @@ export const ServicesOverview: React.FC = () => {
             className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-4 pt-1 px-1 touch-pan-x [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
             style={{ scrollSnapType: "x mandatory" }}
           >
-            {SERVICE_CATEGORIES.map((cat, idx) => (
+            {categories.map((cat, idx) => (
               <div
                 key={cat.id}
                 ref={(el) => {
@@ -404,13 +455,13 @@ export const ServicesOverview: React.FC = () => {
               </span>
               <span className="text-tertiary-text">/</span>
               <span className="text-secondary-text">
-                {String(SERVICE_CATEGORIES.length).padStart(2, "0")}
+                {String(categories.length).padStart(2, "0")}
               </span>
             </div>
 
             {/* Pagination Dots */}
             <div className="flex items-center gap-1.5" role="tablist" aria-label="Services carousel pagination">
-              {SERVICE_CATEGORIES.map((_, idx) => (
+              {categories.map((_, idx) => (
                 <button
                   key={idx}
                   type="button"
@@ -441,8 +492,8 @@ export const ServicesOverview: React.FC = () => {
               </button>
               <button
                 type="button"
-                onClick={() => scrollToIndex(Math.min(SERVICE_CATEGORIES.length - 1, activeIndex + 1))}
-                disabled={activeIndex === SERVICE_CATEGORIES.length - 1}
+                onClick={() => scrollToIndex(Math.min(categories.length - 1, activeIndex + 1))}
+                disabled={activeIndex === categories.length - 1}
                 aria-label="Next service"
                 className="p-1.5 rounded-full liquid-glass-subtle text-secondary-text hover:text-white disabled:opacity-25 disabled:pointer-events-none transition-colors border border-white/10 cursor-pointer"
               >
@@ -454,7 +505,7 @@ export const ServicesOverview: React.FC = () => {
 
         {/* ─── DESKTOP / TABLET GRID (hidden md:grid md:grid-cols-2 lg:grid-cols-3) ─── */}
         <div className="hidden md:grid md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8">
-          {SERVICE_CATEGORIES.map((cat, idx) => (
+          {categories.map((cat, idx) => (
             <ScrollReveal
               key={cat.id}
               direction="up"
@@ -473,10 +524,10 @@ export const ServicesOverview: React.FC = () => {
           </p>
 
           <Link
-            href="/services"
+            href={linkHref}
             className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-cyan hover:text-white transition-colors shrink-0"
           >
-            <span>View All Capabilities</span>
+            <span>{linkLabel}</span>
             <ArrowUpRight className="w-3.5 h-3.5" />
           </Link>
         </div>

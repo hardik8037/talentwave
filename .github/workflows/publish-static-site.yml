@@ -1,0 +1,260 @@
+name: Publish Static Website to Isolated Staging
+
+on:
+  workflow_dispatch:
+    inputs:
+      deploy_target:
+        description: "Build only or stage to isolated preview directory (never live WordPress public_html)"
+        type: choice
+        default: "build-only"
+        options:
+          - build-only
+          - stage-preview
+  repository_dispatch:
+    types: [cms_publish]
+
+# Never allow concurrent builds or staging syncs to overlap
+concurrency:
+  group: staging-static-publish
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-validate:
+    name: Build & Validate Static Export
+    runs-on: ubuntu-latest
+    # Auto-dispatch from CMS stays disabled by default until repository variable ENABLE_AUTO_PUBLISH == 'true'
+    if: github.event_name == 'workflow_dispatch' || vars.ENABLE_AUTO_PUBLISH == 'true'
+    outputs:
+      build_sha: ${{ github.sha }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install root dependencies
+        run: npm ci
+
+      - name: Verify TypeScript & ESLint
+        run: |
+          npm run typecheck
+          npm run lint
+
+      - name: Run frontend & deployment guard tests
+        run: npm test
+
+      - name: Build static export from CMS
+        env:
+          NODE_ENV: production
+          CMS_INTEGRATION_ENABLED: "true"
+          CMS_ALLOW_STATIC_FALLBACK: "false"
+          CMS_API_URL: ${{ secrets.CMS_API_URL }}
+          NEXT_PUBLIC_CMS_URL: ${{ secrets.NEXT_PUBLIC_CMS_URL }}
+          NEXT_PUBLIC_SITE_URL: "https://talentwavedigital.com"
+        run: |
+          if [ -z "${CMS_API_URL}" ] && [ -z "${NEXT_PUBLIC_CMS_URL}" ]; then
+            echo "::error::CMS_API_URL or NEXT_PUBLIC_CMS_URL secret must be configured before building production static export."
+            exit 1
+          fi
+          npm run build:prod
+
+      - name: Verify exported output artifacts
+        run: |
+          test -f out/index.html
+          test -f out/404.html
+          test -f out/sitemap.xml
+          test -f out/robots.txt
+          test -f out/.htaccess
+          test -f out/build-manifest.json
+          INDEX_BYTES=$(wc -c < out/index.html)
+          if [ "${INDEX_BYTES}" -lt 5000 ]; then
+            echo "::error::Exported out/index.html is unexpectedly small (${INDEX_BYTES} bytes)."
+            exit 1
+          fi
+
+      - name: Upload validated static export artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: talentwave-static-out
+          path: out/
+          include-hidden-files: true
+          retention-days: 7
+
+  deploy-isolated-staging:
+    name: Stage Preview to Isolated Directory
+    needs: build-and-validate
+    runs-on: ubuntu-latest
+    environment: staging-preview
+    # Staging deployment remains disabled by default until explicitly enabled;
+    # live WordPress public_html cutover is excluded from this workflow.
+    if: >-
+      vars.ENABLE_HOSTINGER_DEPLOY == 'true' &&
+      (github.event_name != 'workflow_dispatch' || inputs.deploy_target == 'stage-preview')
+
+    steps:
+      - name: Check out guard script & validate isolated staging path (fail closed)
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            package.json
+            package-lock.json
+            scripts/deploy-target-guard.ts
+          sparse-checkout-cone-mode: false
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Validate isolated staging target path
+        id: guard
+        env:
+          DEFAULT_STAGING_TARGET: domains/talentwavedigital.com/nextjs-staging-preview
+          CONFIGURED_STAGING_TARGET: ${{ vars.HOSTINGER_STAGING_TARGET }}
+        run: |
+          npm ci --ignore-scripts
+          # Do not rely solely on configurable vars: enforce explicit default when unset, and fail closed if malformed or empty.
+          if [ -n "${CONFIGURED_STAGING_TARGET}" ]; then
+            export HOSTINGER_STAGING_TARGET="${CONFIGURED_STAGING_TARGET}"
+          else
+            export HOSTINGER_STAGING_TARGET="${DEFAULT_STAGING_TARGET}"
+          fi
+          PATHS_JSON=$(npx tsx scripts/deploy-target-guard.ts)
+          STAGING_ROOT=$(node -e "const d = JSON.parse(process.argv[1]); console.log(d.stagingRoot)" "${PATHS_JSON}")
+          RELEASES_DIR=$(node -e "const d = JSON.parse(process.argv[1]); console.log(d.releasesDir)" "${PATHS_JSON}")
+          CURRENT_DIR=$(node -e "const d = JSON.parse(process.argv[1]); console.log(d.currentDir)" "${PATHS_JSON}")
+          ROLLBACK_DIR=$(node -e "const d = JSON.parse(process.argv[1]); console.log(d.rollbackDir)" "${PATHS_JSON}")
+          LIVE_WP_DIR=$(node -e "const d = JSON.parse(process.argv[1]); console.log(d.liveWordPressDir)" "${PATHS_JSON}")
+          echo "staging_root=${STAGING_ROOT}" >> "${GITHUB_OUTPUT}"
+          echo "releases_dir=${RELEASES_DIR}" >> "${GITHUB_OUTPUT}"
+          echo "current_dir=${CURRENT_DIR}" >> "${GITHUB_OUTPUT}"
+          echo "rollback_dir=${ROLLBACK_DIR}" >> "${GITHUB_OUTPUT}"
+          echo "live_wp_dir=${LIVE_WP_DIR}" >> "${GITHUB_OUTPUT}"
+
+      - name: Download validated static export artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: talentwave-static-out
+          path: dist-out/
+
+      - name: Configure SSH transport safely
+        env:
+          HOSTINGER_SSH_HOST: ${{ secrets.HOSTINGER_SSH_HOST }}
+          HOSTINGER_SSH_USER: ${{ secrets.HOSTINGER_SSH_USER }}
+          HOSTINGER_SSH_KEY: ${{ secrets.HOSTINGER_SSH_KEY }}
+          HOSTINGER_SSH_PORT: ${{ secrets.HOSTINGER_SSH_PORT }}
+        run: |
+          if [ -z "${HOSTINGER_SSH_HOST}" ] || [ -z "${HOSTINGER_SSH_USER}" ] || [ -z "${HOSTINGER_SSH_KEY}" ]; then
+            echo "::error::Missing required Hostinger SSH secrets."
+            exit 1
+          fi
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "${HOSTINGER_SSH_KEY}" > ~/.ssh/hostinger_deploy_key
+          chmod 600 ~/.ssh/hostinger_deploy_key
+          PORT="${HOSTINGER_SSH_PORT:-22}"
+          ssh-keyscan -p "${PORT}" -H "${HOSTINGER_SSH_HOST}" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Verify remote directory isolation (fail closed before any upload)
+        env:
+          HOSTINGER_SSH_HOST: ${{ secrets.HOSTINGER_SSH_HOST }}
+          HOSTINGER_SSH_USER: ${{ secrets.HOSTINGER_SSH_USER }}
+          HOSTINGER_SSH_PORT: ${{ secrets.HOSTINGER_SSH_PORT }}
+          STAGING_ROOT: ${{ steps.guard.outputs.staging_root }}
+          CURRENT_DIR: ${{ steps.guard.outputs.current_dir }}
+          ROLLBACK_DIR: ${{ steps.guard.outputs.rollback_dir }}
+          RELEASES_DIR: ${{ steps.guard.outputs.releases_dir }}
+          LIVE_WP_DIR: ${{ steps.guard.outputs.live_wp_dir }}
+        run: |
+          PORT="${HOSTINGER_SSH_PORT:-22}"
+          RUN_REL_DIR="${RELEASES_DIR}/run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          ssh -i ~/.ssh/hostinger_deploy_key -p "${PORT}" "${HOSTINGER_SSH_USER}@${HOSTINGER_SSH_HOST}" bash -s <<EOF
+            set -euo pipefail
+            RESOLVED_HOME=\$(realpath -m "\${HOME}")
+            RESOLVED_LIVE_WP=\$(realpath -m "\${HOME}/${LIVE_WP_DIR}")
+            RESOLVED_STAGING=\$(realpath -m "\${HOME}/${STAGING_ROOT}")
+
+            if [ -z "\${RESOLVED_STAGING}" ] || [ "\${RESOLVED_STAGING}" = "/" ] || [ "\${RESOLVED_STAGING}" = "\${RESOLVED_HOME}" ]; then
+              echo "Refusing unsafe resolved staging root." >&2
+              exit 1
+            fi
+            if [ "\${RESOLVED_STAGING}" = "\${RESOLVED_LIVE_WP}" ] || [[ "\${RESOLVED_LIVE_WP}" == "\${RESOLVED_STAGING}/"* ]] || [[ "\${RESOLVED_STAGING}" == "\${RESOLVED_LIVE_WP}/"* ]]; then
+              echo "Refusing staging target overlapping WordPress public_html." >&2
+              exit 1
+            fi
+            for wp_marker in wp-config.php wp-settings.php wp-login.php wp-admin wp-content wp-includes; do
+              if [ -e "\${RESOLVED_STAGING}/\${wp_marker}" ] || [ -e "\${HOME}/${CURRENT_DIR}/\${wp_marker}" ]; then
+                echo "WordPress installation artifact (\${wp_marker}) detected at target; aborting fail-closed." >&2
+                exit 1
+              fi
+            done
+            mkdir -p "\${HOME}/${RELEASES_DIR}" "\${HOME}/${CURRENT_DIR}" "\${HOME}/${ROLLBACK_DIR}" "\${HOME}/${RUN_REL_DIR}"
+          EOF
+
+      - name: Upload static export to immutable staging release (no --delete)
+        env:
+          HOSTINGER_SSH_HOST: ${{ secrets.HOSTINGER_SSH_HOST }}
+          HOSTINGER_SSH_USER: ${{ secrets.HOSTINGER_SSH_USER }}
+          HOSTINGER_SSH_PORT: ${{ secrets.HOSTINGER_SSH_PORT }}
+          RELEASES_DIR: ${{ steps.guard.outputs.releases_dir }}
+        run: |
+          PORT="${HOSTINGER_SSH_PORT:-22}"
+          RUN_REL_DIR="${RELEASES_DIR}/run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          rsync -az -e "ssh -i ~/.ssh/hostinger_deploy_key -p ${PORT}" \
+            dist-out/ "${HOSTINGER_SSH_USER}@${HOSTINGER_SSH_HOST}:~/${RUN_REL_DIR}/"
+
+      - name: Verify staged export integrity before promoting staging current
+        env:
+          HOSTINGER_SSH_HOST: ${{ secrets.HOSTINGER_SSH_HOST }}
+          HOSTINGER_SSH_USER: ${{ secrets.HOSTINGER_SSH_USER }}
+          HOSTINGER_SSH_PORT: ${{ secrets.HOSTINGER_SSH_PORT }}
+          RELEASES_DIR: ${{ steps.guard.outputs.releases_dir }}
+        run: |
+          PORT="${HOSTINGER_SSH_PORT:-22}"
+          RUN_REL_DIR="${RELEASES_DIR}/run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          ssh -i ~/.ssh/hostinger_deploy_key -p "${PORT}" "${HOSTINGER_SSH_USER}@${HOSTINGER_SSH_HOST}" bash -s <<EOF
+            set -euo pipefail
+            STAGE_DIR="\${HOME}/${RUN_REL_DIR}"
+            test -s "\${STAGE_DIR}/index.html"
+            test -s "\${STAGE_DIR}/404.html"
+            test -s "\${STAGE_DIR}/sitemap.xml"
+            test -s "\${STAGE_DIR}/.htaccess"
+            SERVICE_COUNT=\$(find "\${STAGE_DIR}/services" -maxdepth 1 -name '*.html' | wc -l)
+            if [ "\${SERVICE_COUNT}" -lt 11 ]; then
+              echo "Expected at least 11 exported service HTML pages, found \${SERVICE_COUNT}" >&2
+              exit 1
+            fi
+          EOF
+
+      - name: Snapshot staging-only rollback & promote to staging current (no --delete)
+        env:
+          HOSTINGER_SSH_HOST: ${{ secrets.HOSTINGER_SSH_HOST }}
+          HOSTINGER_SSH_USER: ${{ secrets.HOSTINGER_SSH_USER }}
+          HOSTINGER_SSH_PORT: ${{ secrets.HOSTINGER_SSH_PORT }}
+          RELEASES_DIR: ${{ steps.guard.outputs.releases_dir }}
+          CURRENT_DIR: ${{ steps.guard.outputs.current_dir }}
+          ROLLBACK_DIR: ${{ steps.guard.outputs.rollback_dir }}
+        run: |
+          PORT="${HOSTINGER_SSH_PORT:-22}"
+          RUN_REL_DIR="${RELEASES_DIR}/run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          ssh -i ~/.ssh/hostinger_deploy_key -p "${PORT}" "${HOSTINGER_SSH_USER}@${HOSTINGER_SSH_HOST}" bash -s <<EOF
+            set -euo pipefail
+            # Snapshot ONLY the isolated staging current/ directory (never WordPress public_html)
+            if [ -d "\${HOME}/${CURRENT_DIR}" ] && [ -n "\$(ls -A "\${HOME}/${CURRENT_DIR}")" ]; then
+              rsync -ac "\${HOME}/${CURRENT_DIR}/" "\${HOME}/${ROLLBACK_DIR}/"
+            fi
+            # Promote without delete flag so unrelated staging/verification files remain untouched
+            rsync -ac "\${HOME}/${RUN_REL_DIR}/" "\${HOME}/${CURRENT_DIR}/"
+          EOF
+
+      - name: Clean up temporary SSH key
+        if: always()
+        run: rm -f ~/.ssh/hostinger_deploy_key

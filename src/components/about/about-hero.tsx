@@ -7,6 +7,11 @@ import { LiquidGlassPanel, LiquidGlassBadge } from "@/components/ui/liquid-glass
 import { Button } from "@/components/ui/button";
 import { ScrollReveal } from "@/components/ui/scroll-reveal";
 import { cn } from "@/lib/utils";
+import type { CmsPageBlockByType } from "@/lib/cms";
+
+interface AboutHeroProps {
+  section?: CmsPageBlockByType<"heroSection">;
+}
 
 interface TriadPillar {
   id: "strategy" | "creativity" | "technology";
@@ -60,8 +65,49 @@ const TRIAD_PILLARS: TriadPillar[] = [
   },
 ];
 
-export const AboutHero: React.FC = () => {
+export const AboutHero: React.FC<AboutHeroProps> = ({ section }) => {
+  const pillars: TriadPillar[] = React.useMemo(() => {
+    const sideItems = section?.sidePanel?.items;
+    if (!sideItems || sideItems.length === 0) {
+      return TRIAD_PILLARS;
+    }
+    return TRIAD_PILLARS.map((fallback, idx) => {
+      const cmsItem = sideItems[idx];
+      if (!cmsItem) return fallback;
+      const cmsBullets = (cmsItem.bullets ?? []).map((b) => b.label).filter(Boolean);
+      return {
+        ...fallback,
+        title: cmsItem.title || fallback.title,
+        tagline: cmsItem.tagline?.trim() || fallback.tagline,
+        capabilities: cmsBullets.length > 0 ? cmsBullets : fallback.capabilities,
+      };
+    });
+  }, [section]);
+
   const [activePillar, setActivePillar] = React.useState<"strategy" | "creativity" | "technology">("strategy");
+  const eyebrow =
+    section?.eyebrow?.trim() || "ABOUT TALENTWAVE DIGITAL // CONNECTED GROWTH AGENCY";
+  const customHeading = section?.heading?.trim();
+  const subheading =
+    section?.subheading?.trim() ||
+    "Talentwave Digital is a digital marketing agency bringing strategy, creativity and technology together to help businesses build stronger brands, reach the right audiences and grow with purpose.";
+  const primaryLabel = section?.primaryCtaLabel?.trim() || "Start a Conversation";
+  const primaryHref = section?.primaryCtaHref?.trim() || "/contact";
+  const secondaryLabel =
+    section?.secondaryCtaLabel?.trim() || "Explore Our Approach";
+  const secondaryHref = section?.secondaryCtaHref?.trim() || "#who-we-are";
+  const highlights =
+    section?.highlights && section.highlights.length > 0
+      ? section.highlights.map((h) => h.text).filter(Boolean)
+      : [
+          "Integrated Single Team",
+          "Measurable Growth Outcomes",
+          "100% Client Asset Ownership",
+        ];
+  const sidePanelEyebrow =
+    section?.sidePanel?.eyebrow?.trim() || "SYNTHESIS ARCHITECTURE";
+  const sidePanelTitle =
+    section?.sidePanel?.title?.trim() || "The Triad Convergence";
 
   return (
     <section
@@ -107,7 +153,7 @@ export const AboutHero: React.FC = () => {
               <div className="flex items-center gap-3">
                 <LiquidGlassBadge variant="cyan" size="md">
                   <span className="w-2 h-2 rounded-full bg-cyan animate-pulse" />
-                  <span>ABOUT TALENTWAVE DIGITAL // CONNECTED GROWTH AGENCY</span>
+                  <span>{eyebrow}</span>
                 </LiquidGlassBadge>
               </div>
 
@@ -116,56 +162,57 @@ export const AboutHero: React.FC = () => {
                 id="about-hero-heading"
                 className="font-display text-4xl sm:text-6xl md:text-7xl lg:text-[76px] xl:text-[84px] font-bold tracking-tight text-primary-text leading-[1.03]"
               >
-                WE TURN AMBITION INTO{" "}
-                <span className="font-editorial italic font-normal text-cyan block sm:inline">
-                  digital advantage
-                </span>
-                .
+                {!customHeading ||
+                customHeading === "WE TURN AMBITION INTO digital advantage." ? (
+                  <>
+                    WE TURN AMBITION INTO{" "}
+                    <span className="font-editorial italic font-normal text-cyan block sm:inline">
+                      digital advantage
+                    </span>
+                    .
+                  </>
+                ) : (
+                  customHeading
+                )}
               </h1>
 
               {/* Core Positioning Narrative */}
               <p className="font-body text-secondary-text text-base sm:text-lg lg:text-xl max-w-2xl leading-relaxed">
-                Talentwave Digital is a digital marketing agency bringing strategy, creativity and technology together to help businesses build stronger brands, reach the right audiences and grow with purpose.
+                {subheading}
               </p>
 
               {/* Key Conversion CTAs */}
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 pt-2 sm:pt-4">
-                <Link href="/contact" className="w-full sm:w-auto">
+                <Link href={primaryHref} className="w-full sm:w-auto">
                   <Button
                     variant="primary"
                     size="lg"
                     className="w-full sm:w-auto px-8"
                     rightIcon={<ArrowRight className="w-4 h-4" />}
                   >
-                    Start a Conversation
+                    {primaryLabel}
                   </Button>
                 </Link>
 
-                <a href="#who-we-are" className="w-full sm:w-auto">
+                <a href={secondaryHref} className="w-full sm:w-auto">
                   <Button
                     variant="secondary"
                     size="lg"
                     className="w-full sm:w-auto px-8"
                   >
-                    Explore Our Approach
+                    {secondaryLabel}
                   </Button>
                 </a>
               </div>
 
               {/* Verified Philosophy Micro-Indicators */}
               <div className="pt-4 border-t border-white/[0.08] flex flex-wrap items-center gap-6 text-xs font-mono text-tertiary-text">
-                <div className="flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-cyan" />
-                  <span>Integrated Single Team</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-cyan" />
-                  <span>Measurable Growth Outcomes</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-cyan" />
-                  <span>100% Client Asset Ownership</span>
-                </div>
+                {highlights.map((text) => (
+                  <div key={text} className="flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-cyan" />
+                    <span>{text}</span>
+                  </div>
+                ))}
               </div>
             </ScrollReveal>
           </div>
@@ -183,10 +230,10 @@ export const AboutHero: React.FC = () => {
                 <div className="flex items-center justify-between border-b border-white/[0.08] pb-4">
                   <div className="space-y-1">
                     <span className="font-mono text-[11px] text-cyan uppercase tracking-widest block">
-                      SYNTHESIS ARCHITECTURE
+                      {sidePanelEyebrow}
                     </span>
                     <span className="font-display text-lg font-bold text-primary-text">
-                      The Triad Convergence
+                      {sidePanelTitle}
                     </span>
                   </div>
                   <div className="w-8 h-8 rounded-lg border border-cyan/30 bg-[#08090B] flex items-center justify-center text-cyan shadow-[0_0_12px_rgba(12,192,253,0.2)]">
@@ -196,7 +243,7 @@ export const AboutHero: React.FC = () => {
 
                 {/* Interactive Node Selector Pills */}
                 <div className="grid grid-cols-3 gap-2 p-1 rounded-xl bg-white/[0.03] border border-white/[0.06]">
-                  {TRIAD_PILLARS.map((pillar) => {
+                  {pillars.map((pillar) => {
                     const isSelected = activePillar === pillar.id;
                     const IconComponent = pillar.icon;
                     return (
@@ -220,7 +267,7 @@ export const AboutHero: React.FC = () => {
 
                 {/* Active Node Detail Card */}
                 {(() => {
-                  const current = TRIAD_PILLARS.find((p) => p.id === activePillar)!;
+                  const current = pillars.find((p) => p.id === activePillar) ?? pillars[0];
                   return (
                     <div className="space-y-4 p-5 rounded-xl bg-surface/50 border border-white/[0.06] transition-all duration-200">
                       <div className="space-y-1">

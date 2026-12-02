@@ -5,6 +5,11 @@ import { Compass, TrendingUp, Sparkles, Monitor, Cpu, CheckCircle2 } from "lucid
 import { LiquidGlassPanel } from "@/components/ui/liquid-glass";
 import { ScrollReveal } from "@/components/ui/scroll-reveal";
 import { cn } from "@/lib/utils";
+import type { CmsPageBlockByType } from "@/lib/cms";
+
+interface AboutWhoWeAreProps {
+  section?: CmsPageBlockByType<"featureGrid">;
+}
 
 interface Discipline {
   id: string;
@@ -76,9 +81,51 @@ const DISCIPLINES: Discipline[] = [
   },
 ];
 
-export const AboutWhoWeAre: React.FC = () => {
-  const [selectedDisciplineId, setSelectedDisciplineId] = React.useState<string>("strategy");
-  const selectedDiscipline = DISCIPLINES.find((d) => d.id === selectedDisciplineId) || DISCIPLINES[0];
+const ICON_MAP: Record<string, React.ElementType> = {
+  compass: Compass,
+  "trending-up": TrendingUp,
+  sparkles: Sparkles,
+  monitor: Monitor,
+  cpu: Cpu,
+};
+
+export const AboutWhoWeAre: React.FC<AboutWhoWeAreProps> = ({ section }) => {
+  const disciplines: Discipline[] = React.useMemo(() => {
+    if (!section?.items || section.items.length === 0) {
+      return DISCIPLINES;
+    }
+    return section.items.map((item, idx) => {
+      const fallback = DISCIPLINES[idx] ?? DISCIPLINES[0];
+      return {
+        id: item.id || fallback.id || `discipline-${idx}`,
+        stepNumber: item.stepLabel?.trim() || String(idx + 1).padStart(2, "0"),
+        name: item.title || fallback.name,
+        role: item.role?.trim() || item.tag?.trim() || fallback.role,
+        tagline: item.description || fallback.tagline,
+        icon:
+          (item.iconKey && ICON_MAP[item.iconKey]) ||
+          fallback.icon ||
+          Compass,
+        inputsFrom: item.inputsFrom?.trim() || fallback.inputsFrom,
+        compoundsWith: item.compoundsWith?.trim() || fallback.compoundsWith,
+        businessImpact: item.businessImpact?.trim() || fallback.businessImpact,
+      };
+    });
+  }, [section]);
+
+  const [selectedDisciplineId, setSelectedDisciplineId] = React.useState<string>(
+    disciplines[0]?.id ?? "strategy"
+  );
+  const selectedDiscipline =
+    disciplines.find((d) => d.id === selectedDisciplineId) || disciplines[0];
+
+  const eyebrow =
+    section?.eyebrow?.trim() || "WHO WE ARE // CONNECTED GROWTH ARCHITECTURE";
+  const sectionTag = section?.sectionTag?.trim() || "02 / THE APPROACH";
+  const customTitle = section?.sectionTitle?.trim();
+  const description =
+    section?.sectionDescription?.trim() ||
+    "In most businesses, marketing disciplines are fractured across separate freelancers and agencies. We unify them into an integrated engine where each capability accelerates the others.";
 
   return (
     <section
@@ -93,12 +140,12 @@ export const AboutWhoWeAre: React.FC = () => {
             <div className="flex items-center gap-3">
               <span className="w-2 h-2 rounded-full bg-cyan" />
               <span className="font-mono text-xs uppercase tracking-[0.28em] text-cyan font-semibold">
-                WHO WE ARE // CONNECTED GROWTH ARCHITECTURE
+                {eyebrow}
               </span>
             </div>
 
             <span className="font-mono text-xs text-tertiary-text tracking-widest">
-              02 / THE APPROACH
+              {sectionTag}
             </span>
           </div>
         </ScrollReveal>
@@ -111,16 +158,24 @@ export const AboutWhoWeAre: React.FC = () => {
                 id="who-we-are-heading"
                 className="font-display text-3xl sm:text-5xl md:text-6xl font-bold tracking-tight text-primary-text leading-[1.06]"
               >
-                MORE THAN MARKETING.{" "}
-                <span className="font-editorial italic font-normal text-cyan block sm:inline">
-                  A connected approach
-                </span>{" "}
-                to growth.
+                {!customTitle ||
+                customTitle ===
+                  "MORE THAN MARKETING. A connected approach to growth." ? (
+                  <>
+                    MORE THAN MARKETING.{" "}
+                    <span className="font-editorial italic font-normal text-cyan block sm:inline">
+                      A connected approach
+                    </span>{" "}
+                    to growth.
+                  </>
+                ) : (
+                  customTitle
+                )}
               </h2>
             </div>
             <div className="lg:col-span-4 flex items-end">
               <p className="font-body text-secondary-text text-base sm:text-lg leading-relaxed">
-                In most businesses, marketing disciplines are fractured across separate freelancers and agencies. We unify them into an integrated engine where each capability accelerates the others.
+                {description}
               </p>
             </div>
           </div>
@@ -135,8 +190,8 @@ export const AboutWhoWeAre: React.FC = () => {
                 Select a discipline to view synergies:
               </span>
               <div className="space-y-2.5">
-                {DISCIPLINES.map((discipline) => {
-                  const isSelected = discipline.id === selectedDisciplineId;
+                {disciplines.map((discipline) => {
+                  const isSelected = discipline.id === selectedDiscipline.id;
                   const Icon = discipline.icon;
 
                   return (

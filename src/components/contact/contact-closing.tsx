@@ -3,8 +3,19 @@
 import * as React from "react";
 import { Sparkles } from "lucide-react";
 import { ScrollReveal } from "@/components/ui/scroll-reveal";
+import type { CmsPageBlockByType } from "@/lib/cms";
 
-export const ContactClosing: React.FC = () => {
+interface ContactClosingProps {
+  section?: CmsPageBlockByType<"callToAction">;
+}
+
+export const ContactClosing: React.FC<ContactClosingProps> = ({ section }) => {
+  const badgeText = section?.badgeText?.trim() || "COLLECTIVE MOMENTUM";
+  const customHeading = section?.heading?.trim();
+  const description =
+    section?.description?.trim() ||
+    "Let's bring the right people, ideas and technology together.";
+
   return (
     <section
       aria-labelledby="contact-closing-heading"
@@ -21,22 +32,29 @@ export const ContactClosing: React.FC = () => {
           <div className="max-w-3xl mx-auto space-y-4">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-cyan/20 bg-cyan/[0.06] text-cyan text-xs font-mono">
               <Sparkles className="w-3.5 h-3.5" />
-              <span>COLLECTIVE MOMENTUM</span>
+              <span>{badgeText}</span>
             </div>
 
             <h2
               id="contact-closing-heading"
               className="font-display text-2xl sm:text-4xl md:text-5xl font-bold tracking-tight text-primary-text leading-tight"
             >
-              YOUR NEXT CHAPTER STARTS WITH{" "}
-              <span className="font-editorial italic font-normal text-cyan">
-                a conversation
-              </span>
-              .
+              {!customHeading ||
+              customHeading === "YOUR NEXT CHAPTER STARTS WITH a conversation." ? (
+                <>
+                  YOUR NEXT CHAPTER STARTS WITH{" "}
+                  <span className="font-editorial italic font-normal text-cyan">
+                    a conversation
+                  </span>
+                  .
+                </>
+              ) : (
+                customHeading
+              )}
             </h2>
 
             <p className="font-body text-secondary-text text-base sm:text-lg max-w-xl mx-auto leading-relaxed">
-              Let&apos;s bring the right people, ideas and technology together.
+              {description}
             </p>
           </div>
         </ScrollReveal>

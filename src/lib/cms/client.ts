@@ -8,12 +8,14 @@ import {
   cmsBlogCategorySchema,
   cmsBlogPostSchema,
   cmsMediaSchema,
+  cmsPageSchema,
   cmsServiceSchema,
   cmsWebsiteSettingsSchema,
   createCmsPaginatedResponseSchema,
   type CmsBlogCategory,
   type CmsBlogPost,
   type CmsMedia,
+  type CmsPage,
   type CmsService,
   type CmsWebsiteSettings,
 } from "./schemas";
@@ -29,6 +31,7 @@ export interface CmsClientOptions {
 }
 
 const servicesListResponseSchema = createCmsPaginatedResponseSchema(cmsServiceSchema);
+const pagesListResponseSchema = createCmsPaginatedResponseSchema(cmsPageSchema);
 const blogPostsListResponseSchema = createCmsPaginatedResponseSchema(cmsBlogPostSchema);
 const blogCategoriesListResponseSchema =
   createCmsPaginatedResponseSchema(cmsBlogCategorySchema);
@@ -350,6 +353,67 @@ export async function fetchWebsiteSettings(
     config,
     fetchFn
   );
+}
+
+/**
+ * Fetches all published Website Pages (`depth=0`) for static export and sitemap generation.
+ */
+export async function fetchPublishedPages(
+  options: CmsClientOptions = {}
+): Promise<CmsPage[]> {
+  const config = options.config ?? getCmsConfig();
+  const fetchFn = options.fetchFn ?? fetch;
+
+  const params: Record<string, string | number | boolean | undefined> = {
+    "where[editorialStatus][equals]": "published",
+    "where[_status][equals]": "published",
+    limit: 100,
+    depth: 0,
+  };
+
+  const url = buildQueryUrl(config.apiBaseUrl, "pages", params);
+  const res = await fetchValidatedJson(
+    url,
+    pagesListResponseSchema,
+    config,
+    fetchFn
+  );
+
+  return res.docs.filter(isExplicitlyPublished);
+}
+
+/**
+ * Fetches a single published Website Page by slug (`depth=0`).
+ */
+export async function fetchPublishedPageBySlug(
+  slug: string,
+  options: CmsClientOptions = {}
+): Promise<CmsPage | null> {
+  const trimmedSlug = slug.trim();
+  if (!trimmedSlug) {
+    return null;
+  }
+
+  const config = options.config ?? getCmsConfig();
+  const fetchFn = options.fetchFn ?? fetch;
+
+  const params: Record<string, string | number | boolean | undefined> = {
+    "where[slug][equals]": trimmedSlug,
+    "where[editorialStatus][equals]": "published",
+    "where[_status][equals]": "published",
+    limit: 1,
+    depth: 0,
+  };
+
+  const url = buildQueryUrl(config.apiBaseUrl, "pages", params);
+  const res = await fetchValidatedJson(
+    url,
+    pagesListResponseSchema,
+    config,
+    fetchFn
+  );
+
+  return res.docs.find(isExplicitlyPublished) ?? null;
 }
 
 /**

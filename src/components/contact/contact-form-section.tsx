@@ -22,6 +22,7 @@ import { ScrollReveal } from "@/components/ui/scroll-reveal";
 import { getSocialIcon } from "@/components/ui/social-icons";
 import { cn } from "@/lib/utils";
 import { getPublicInquiryEndpoint } from "@/lib/cms/config";
+import type { CmsMappedSiteConfig, CmsPageBlockByType } from "@/lib/cms";
 
 const SERVICES_OPTIONS = [
   "Performance Marketing",
@@ -67,6 +68,8 @@ export interface ContactFormState {
 
 export interface ContactFormSectionProps {
   inquiryEndpointUrl?: string;
+  section?: CmsPageBlockByType<"contactFormSection">;
+  site?: CmsMappedSiteConfig;
 }
 
 /**
@@ -153,7 +156,31 @@ export function extractCmsInquiryError(
 
 export const ContactFormSection: React.FC<ContactFormSectionProps> = ({
   inquiryEndpointUrl,
+  section,
+  site,
 }) => {
+  const activeSite = site ?? siteConfig;
+  const serviceOptions =
+    section?.serviceOptions && section.serviceOptions.length > 0
+      ? section.serviceOptions.map((o) => o.label).filter(Boolean)
+      : SERVICES_OPTIONS;
+  const budgetOptions =
+    section?.budgetOptions && section.budgetOptions.length > 0
+      ? section.budgetOptions.map((o) => o.label).filter(Boolean)
+      : BUDGET_OPTIONS;
+  const formHeading = section?.formTitle?.trim() || "TELL US ABOUT YOUR PROJECT.";
+  const submitButtonLabel = section?.submitButtonLabel?.trim() || "SEND INQUIRY";
+  const formFootnote =
+    section?.formSubtitle?.trim() ||
+    "Protected by client confidentiality · Direct response without automated bot delays";
+  const successHeading =
+    section?.successHeading?.trim() || "Inquiry Received & Logged";
+  const sectionCustomHeading = section?.heading?.trim();
+  const sectionDescription =
+    section?.description?.trim() ||
+    "Every good collaboration starts with a conversation. Share a little about your goals and we'll take it from there.";
+  const showStudioDetails = section?.showStudioDetails !== false;
+
   const [copied, setCopied] = React.useState(false);
 
   // Form State
@@ -163,7 +190,7 @@ export const ContactFormSection: React.FC<ContactFormSectionProps> = ({
     email: "",
     company: "",
     service: "",
-    budget: "Prefer to discuss",
+    budget: budgetOptions[budgetOptions.length - 1] ?? "Prefer to discuss",
     message: "",
     honeypot: "",
   });
@@ -176,7 +203,7 @@ export const ContactFormSection: React.FC<ContactFormSectionProps> = ({
 
   const handleCopyEmail = () => {
     if (typeof navigator !== "undefined" && navigator.clipboard) {
-      navigator.clipboard.writeText(siteConfig.contact.email);
+      navigator.clipboard.writeText(activeSite.contact.email);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     }
@@ -312,20 +339,28 @@ export const ContactFormSection: React.FC<ContactFormSectionProps> = ({
                   id="inquiry-form-heading"
                   className="font-display text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-primary-text leading-tight"
                 >
-                  START A{" "}
-                  <span className="font-editorial italic font-normal text-cyan">
-                    conversation
-                  </span>
-                  .
+                  {!sectionCustomHeading ||
+                  sectionCustomHeading === "START A conversation." ? (
+                    <>
+                      START A{" "}
+                      <span className="font-editorial italic font-normal text-cyan">
+                        conversation
+                      </span>
+                      .
+                    </>
+                  ) : (
+                    sectionCustomHeading
+                  )}
                 </h2>
 
                 <p className="font-body text-secondary-text text-base leading-relaxed">
-                  Every good collaboration starts with a conversation. Share a little about your goals and we&apos;ll take it from there.
+                  {sectionDescription}
                 </p>
               </div>
             </ScrollReveal>
 
             {/* Studio Coordinates & Contact Card */}
+            {showStudioDetails ? (
             <ScrollReveal direction="up" duration={700} delay={100}>
               <div className="p-6 sm:p-8 rounded-2xl bg-surface/40 border border-white/[0.06] space-y-6">
                 {/* Status Indicator */}
@@ -335,7 +370,7 @@ export const ContactFormSection: React.FC<ContactFormSectionProps> = ({
                       INTAKE STATUS
                     </span>
                     <span className="font-mono text-xs text-cyan font-semibold">
-                      {siteConfig.availability.intakeNotice}
+                      {activeSite.availability.intakeNotice}
                     </span>
                   </div>
                   <span className="w-2.5 h-2.5 rounded-full bg-cyan animate-pulse" />
@@ -350,12 +385,12 @@ export const ContactFormSection: React.FC<ContactFormSectionProps> = ({
                   {/* Direct Email with Copy Action */}
                   <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-canvas/80 border border-white/[0.06]">
                     <a
-                      href={siteConfig.contact.emailLink}
+                      href={activeSite.contact.emailLink}
                       className="inline-flex items-center gap-2 text-xs sm:text-sm font-mono text-primary-text hover:text-cyan transition-colors truncate"
-                      aria-label={`Email Talentwave Digital at ${siteConfig.contact.email}`}
+                      aria-label={`Email ${activeSite.name} at ${activeSite.contact.email}`}
                     >
                       <Mail className="w-4 h-4 text-cyan shrink-0" />
-                      <span className="truncate">{siteConfig.contact.email}</span>
+                      <span className="truncate">{activeSite.contact.email}</span>
                     </a>
                     <button
                       type="button"
@@ -379,27 +414,27 @@ export const ContactFormSection: React.FC<ContactFormSectionProps> = ({
                   {/* Direct Phone Number (Clickable tel: link) */}
                   <div className="p-3 rounded-xl bg-canvas/80 border border-white/[0.06]">
                     <a
-                      href={siteConfig.contact.phoneLink}
+                      href={activeSite.contact.phoneLink}
                       className="inline-flex items-center gap-2 text-xs sm:text-sm font-mono text-primary-text hover:text-cyan transition-colors"
-                      aria-label={`Call Talentwave Digital at ${siteConfig.contact.phoneDisplay}`}
+                      aria-label={`Call ${activeSite.name} at ${activeSite.contact.phoneDisplay}`}
                     >
                       <Phone className="w-4 h-4 text-cyan shrink-0" />
-                      <span className="font-medium">{siteConfig.contact.phoneDisplay}</span>
+                      <span className="font-medium">{activeSite.contact.phoneDisplay}</span>
                     </a>
                   </div>
 
                   {/* Physical Studio Address (Clickable Google Maps link) */}
                   <div className="p-3 rounded-xl bg-canvas/80 border border-white/[0.06]">
                     <a
-                      href={siteConfig.studio.mapsUrl}
+                      href={activeSite.studio.mapsUrl}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="group flex items-start gap-2.5 text-xs text-secondary-text hover:text-cyan transition-colors leading-relaxed"
-                      aria-label="Office Location: 112 - Bhagwatinagar Society, Nr. Terapanth Bhavan, Udhna, Surat (Opens Google Maps in new tab)"
+                      aria-label={`Office Location: ${activeSite.studio.address} (Opens Google Maps in new tab)`}
                     >
                       <MapPin className="w-4 h-4 text-cyan shrink-0 mt-0.5 group-hover:scale-110 transition-transform" />
                       <span className="group-hover:underline underline-offset-2">
-                        {siteConfig.studio.address}
+                        {activeSite.studio.address}
                       </span>
                     </a>
                   </div>
@@ -432,7 +467,7 @@ export const ContactFormSection: React.FC<ContactFormSectionProps> = ({
                     FOLLOW TALENTWAVE
                   </span>
                   <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                    {siteConfig.social
+                    {activeSite.social
                       .filter((s) => s.isVerified && s.href)
                       .map((item) => (
                         <a
@@ -454,6 +489,7 @@ export const ContactFormSection: React.FC<ContactFormSectionProps> = ({
                 </div>
               </div>
             </ScrollReveal>
+            ) : null}
           </div>
 
           {/* RIGHT COLUMN: Interactive Contact Form (7 Cols) */}
@@ -472,7 +508,7 @@ export const ContactFormSection: React.FC<ContactFormSectionProps> = ({
                     <span>PROJECT INQUIRY SPECIFICATION</span>
                   </div>
                   <h3 className="font-display text-2xl sm:text-3xl font-bold text-primary-text">
-                    TELL US ABOUT YOUR PROJECT.
+                    {formHeading}
                   </h3>
                 </div>
 
@@ -485,10 +521,11 @@ export const ContactFormSection: React.FC<ContactFormSectionProps> = ({
 
                     <div className="space-y-2 max-w-md mx-auto">
                       <h4 className="font-display text-xl font-bold text-primary-text">
-                        Inquiry Received & Logged
+                        {successHeading}
                       </h4>
                       <p className="font-body text-sm text-secondary-text leading-relaxed">
                         {statusMessage ||
+                          section?.successMessage?.trim() ||
                           `Thank you, ${formData.name}! We've received your inquiry. Our team will review your project details and reach out to your phone (${formData.phone}) within 24 business hours.`}
                       </p>
                     </div>
@@ -525,11 +562,11 @@ export const ContactFormSection: React.FC<ContactFormSectionProps> = ({
                         Need immediate assistance? You can also reach our leadership team directly via email:
                       </p>
                       <a
-                        href={`mailto:${siteConfig.contact.email}?subject=Inquiry from ${encodeURIComponent(formData.name)}&body=${encodeURIComponent(formData.message)}`}
+                        href={`mailto:${activeSite.contact.email}?subject=Inquiry from ${encodeURIComponent(formData.name)}&body=${encodeURIComponent(formData.message)}`}
                         className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-cyan/10 hover:bg-cyan/20 border border-cyan/30 text-cyan font-semibold transition-colors mt-2"
                       >
                         <Mail className="w-3.5 h-3.5" />
-                        <span>{siteConfig.contact.email}</span>
+                        <span>{activeSite.contact.email}</span>
                       </a>
                     </div>
 
@@ -723,7 +760,7 @@ export const ContactFormSection: React.FC<ContactFormSectionProps> = ({
                           <option value="" disabled className="bg-[#0A0D12] text-tertiary-text">
                             Select a service...
                           </option>
-                          {SERVICES_OPTIONS.map((srv) => (
+                          {serviceOptions.map((srv) => (
                             <option key={srv} value={srv} className="bg-[#0A0D12] text-primary-text">
                               {srv}
                             </option>
@@ -746,7 +783,7 @@ export const ContactFormSection: React.FC<ContactFormSectionProps> = ({
                           }
                           className="w-full px-4 py-2.5 rounded-xl bg-canvas/90 border border-white/[0.08] hover:border-white/[0.15] text-sm font-body text-primary-text focus:outline-hidden focus:border-cyan/50 focus:ring-1 focus:ring-cyan/20 transition-all cursor-pointer"
                         >
-                          {BUDGET_OPTIONS.map((bgt) => (
+                          {budgetOptions.map((bgt) => (
                             <option key={bgt} value={bgt} className="bg-[#0A0D12] text-primary-text">
                               {bgt}
                             </option>
@@ -808,14 +845,14 @@ export const ContactFormSection: React.FC<ContactFormSectionProps> = ({
                           )
                         }
                       >
-                        {isSubmitting ? "PROCESSING INQUIRY..." : "SEND INQUIRY"}
+                        {isSubmitting ? "PROCESSING INQUIRY..." : submitButtonLabel}
                       </Button>
                     </div>
 
                     {/* Quality Footnote */}
                     <div className="pt-2 text-center">
                       <span className="font-mono text-[11px] text-tertiary-text">
-                        Protected by client confidentiality · Direct response without automated bot delays
+                        {formFootnote}
                       </span>
                     </div>
                   </form>

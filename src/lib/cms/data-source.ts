@@ -12,6 +12,8 @@ import {
   fetchBlogCategories,
   fetchPublishedBlogPostBySlug,
   fetchPublishedBlogPosts,
+  fetchPublishedPageBySlug,
+  fetchPublishedPages,
   fetchPublishedServiceBySlug,
   fetchPublishedServices,
   fetchWebsiteSettings,
@@ -23,10 +25,12 @@ import {
   buildServiceCategoriesFromCms,
   mapCmsBlogPostToArticle,
   mapCmsCategoriesToFilterTabs,
+  mapCmsPageToViewModel,
   mapCmsServiceToServiceItem,
   mapCmsWebsiteSettingsToSiteConfig,
   type CmsBlogCategoryItem,
   type CmsMappedBlogArticle,
+  type CmsMappedPage,
   type CmsMappedService,
   type CmsMappedSiteConfig,
 } from "./mappers";
@@ -54,6 +58,16 @@ export interface BlogCatalogResult {
 export interface SiteConfigResult {
   source: "cms" | "static";
   config: CmsMappedSiteConfig;
+}
+
+export interface PageResult {
+  source: "cms" | "static";
+  page: CmsMappedPage | null;
+}
+
+export interface PagesCatalogResult {
+  source: "cms" | "static";
+  pages: CmsMappedPage[];
 }
 
 function toClientOptions(options: DualSafeSourceOptions): CmsClientOptions {
@@ -253,6 +267,57 @@ export async function getSiteConfigFromSource(
   } catch (err) {
     if (config.allowStaticFallback) {
       return buildStaticSiteConfigResult();
+    }
+    throw err;
+  }
+}
+
+/**
+ * Returns all published Website Pages in dual-safe mode (`source: "static"` yields an empty list).
+ */
+export async function getPagesCatalogFromSource(
+  options: DualSafeSourceOptions = {}
+): Promise<PagesCatalogResult> {
+  const config = options.config ?? getCmsConfig();
+  if (!config.enabled) {
+    return { source: "static", pages: [] };
+  }
+
+  try {
+    const docs = await fetchPublishedPages(toClientOptions(options));
+    return {
+      source: "cms",
+      pages: docs.map(mapCmsPageToViewModel),
+    };
+  } catch (err) {
+    if (config.allowStaticFallback) {
+      return { source: "static", pages: [] };
+    }
+    throw err;
+  }
+}
+
+/**
+ * Returns a single published Website Page by slug in dual-safe mode (`null` triggers component-level static fallback).
+ */
+export async function getPageBySlugFromSource(
+  slug: string,
+  options: DualSafeSourceOptions = {}
+): Promise<PageResult> {
+  const config = options.config ?? getCmsConfig();
+  if (!config.enabled) {
+    return { source: "static", page: null };
+  }
+
+  try {
+    const doc = await fetchPublishedPageBySlug(slug, toClientOptions(options));
+    return {
+      source: "cms",
+      page: doc ? mapCmsPageToViewModel(doc) : null,
+    };
+  } catch (err) {
+    if (config.allowStaticFallback) {
+      return { source: "static", page: null };
     }
     throw err;
   }

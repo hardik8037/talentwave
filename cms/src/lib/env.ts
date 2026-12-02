@@ -36,6 +36,12 @@ const r2SchemaFields = {
   R2_PUBLIC_URL: z.string().trim().prefault(""),
 };
 
+const publishDispatchFields = {
+  GITHUB_DEPLOY_DISPATCH_ENABLED: booleanString,
+  GITHUB_DEPLOY_REPO: z.string().trim().prefault(""),
+  GITHUB_DEPLOY_PAT: z.string().trim().prefault(""),
+};
+
 const envSchema = z
   .object({
     NODE_ENV: z
@@ -64,6 +70,7 @@ const envSchema = z
     TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).max(5).prefault(1),
     TRUST_CLOUDFLARE_HEADERS: booleanString,
     ...r2SchemaFields,
+    ...publishDispatchFields,
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV === "production" && data.PAYLOAD_DB_PUSH) {
@@ -142,6 +149,9 @@ export function parseEnv(rawEnv: NodeJS.ProcessEnv | Record<string, string | und
     R2_ACCESS_KEY_ID: rawEnv.R2_ACCESS_KEY_ID,
     R2_SECRET_ACCESS_KEY: rawEnv.R2_SECRET_ACCESS_KEY,
     R2_PUBLIC_URL: rawEnv.R2_PUBLIC_URL,
+    GITHUB_DEPLOY_DISPATCH_ENABLED: rawEnv.GITHUB_DEPLOY_DISPATCH_ENABLED,
+    GITHUB_DEPLOY_REPO: rawEnv.GITHUB_DEPLOY_REPO,
+    GITHUB_DEPLOY_PAT: rawEnv.GITHUB_DEPLOY_PAT,
   });
 
   if (!parsed.success) {

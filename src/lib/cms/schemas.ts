@@ -62,6 +62,8 @@ export const cmsSeoSchema = z
       .optional(),
     ogTitle: z.string().nullable().optional(),
     ogDescription: z.string().nullable().optional(),
+    twitterTitle: z.string().nullable().optional(),
+    twitterDescription: z.string().nullable().optional(),
     ogImage: z.union([z.string(), cmsMediaSchema]).nullable().optional(),
     robots: z
       .object({
@@ -436,6 +438,415 @@ export const cmsBlogPostSchema = z
   .passthrough();
 
 export type CmsBlogPost = z.infer<typeof cmsBlogPostSchema>;
+
+export const cmsPageHeroConfigSchema = z
+  .object({
+    topTag: z.string().nullable().optional(),
+    leftWord: z.string().nullable().optional(),
+    rightWord: z.string().nullable().optional(),
+    manifestoBadge: z.string().nullable().optional(),
+    manifestoHeading: z.string().nullable().optional(),
+    manifestoBody: z.string().nullable().optional(),
+    cornerPillars: z.string().nullable().optional(),
+    ctaLabel: z.string().nullable().optional(),
+    ctaHref: z.string().nullable().optional(),
+  })
+  .passthrough();
+
+export type CmsPageHeroConfig = z.infer<typeof cmsPageHeroConfigSchema>;
+
+export const cmsPageLegalMetaSchema = z
+  .object({
+    badgeLabel: z.string().nullable().optional(),
+    lastUpdatedLabel: z.string().nullable().optional(),
+    effectiveDateLabel: z.string().nullable().optional(),
+    showContactCard: z.boolean().nullable().optional(),
+  })
+  .passthrough();
+
+export type CmsPageLegalMeta = z.infer<typeof cmsPageLegalMetaSchema>;
+
+export const cmsPageHeroSectionBlockSchema = z
+  .object({
+    id: z.string().nullable().optional(),
+    blockName: z.string().nullable().optional(),
+    blockType: z.literal("heroSection"),
+    eyebrow: z.string().nullable().optional(),
+    heading: z.string(),
+    highlightedWord: z.string().nullable().optional(),
+    subheading: z.string().nullable().optional(),
+    primaryCtaLabel: z.string().nullable().optional(),
+    primaryCtaHref: z.string().nullable().optional(),
+    secondaryCtaLabel: z.string().nullable().optional(),
+    secondaryCtaHref: z.string().nullable().optional(),
+    highlights: z
+      .array(
+        z.object({
+          id: z.string().nullable().optional(),
+          text: z.string(),
+        })
+      )
+      .nullable()
+      .optional(),
+    sidePanel: z
+      .object({
+        eyebrow: z.string().nullable().optional(),
+        title: z.string().nullable().optional(),
+        items: z
+          .array(
+            z.object({
+              id: z.string().nullable().optional(),
+              title: z.string(),
+              tagline: z.string().nullable().optional(),
+              bullets: z
+                .array(
+                  z.object({
+                    id: z.string().nullable().optional(),
+                    label: z.string(),
+                  })
+                )
+                .nullable()
+                .optional(),
+            })
+          )
+          .nullable()
+          .optional(),
+      })
+      .nullable()
+      .optional(),
+    media: z.union([z.string(), cmsMediaSchema]).nullable().optional(),
+  })
+  .passthrough();
+
+export const cmsPageRichContentBlockSchema = z
+  .object({
+    id: z.string().nullable().optional(),
+    blockName: z.string().nullable().optional(),
+    blockType: z.literal("richContent"),
+    eyebrow: z.string().nullable().optional(),
+    sectionTag: z.string().nullable().optional(),
+    sectionTitle: z.string().nullable().optional(),
+    body: cmsLexicalStateSchema,
+  })
+  .passthrough();
+
+export const cmsPageFeatureGridBlockSchema = z
+  .object({
+    id: z.string().nullable().optional(),
+    blockName: z.string().nullable().optional(),
+    blockType: z.literal("featureGrid"),
+    eyebrow: z.string().nullable().optional(),
+    sectionTag: z.string().nullable().optional(),
+    layoutVariant: z
+      .enum(["pillars-3", "disciplines-interactive", "services-pillars"])
+      .nullable()
+      .optional(),
+    sectionTitle: z.string(),
+    sectionDescription: z.string().nullable().optional(),
+    primaryLinkLabel: z.string().nullable().optional(),
+    primaryLinkHref: z.string().nullable().optional(),
+    items: z
+      .array(
+        z.object({
+          id: z.string().nullable().optional(),
+          stepLabel: z.string().nullable().optional(),
+          title: z.string(),
+          tag: z.string().nullable().optional(),
+          role: z.string().nullable().optional(),
+          iconKey: z.string().nullable().optional(),
+          description: z.string(),
+          inputsFrom: z.string().nullable().optional(),
+          compoundsWith: z.string().nullable().optional(),
+          businessImpact: z.string().nullable().optional(),
+          href: z.string().nullable().optional(),
+          highlights: z
+            .array(
+              z.object({
+                id: z.string().nullable().optional(),
+                label: z.string(),
+              })
+            )
+            .nullable()
+            .optional(),
+        })
+      )
+      .nullable()
+      .optional(),
+  })
+  .passthrough();
+
+export const cmsPageProcessStepsBlockSchema = z
+  .object({
+    id: z.string().nullable().optional(),
+    blockName: z.string().nullable().optional(),
+    blockType: z.literal("processSteps"),
+    eyebrow: z.string().nullable().optional(),
+    sectionTag: z.string().nullable().optional(),
+    layoutVariant: z
+      .enum(["timeline", "interactive-tabs", "cards-3"])
+      .nullable()
+      .optional(),
+    sectionTitle: z.string(),
+    sectionDescription: z.string().nullable().optional(),
+    steps: z
+      .array(
+        z.object({
+          id: z.string().nullable().optional(),
+          stepLabel: z.string().nullable().optional(),
+          title: z.string(),
+          tagline: z.string().nullable().optional(),
+          description: z.string(),
+          deliverable: z.string().nullable().optional(),
+          iconKey: z.string().nullable().optional(),
+          focusItems: z
+            .array(
+              z.object({
+                id: z.string().nullable().optional(),
+                item: z.string(),
+              })
+            )
+            .nullable()
+            .optional(),
+        })
+      )
+      .nullable()
+      .optional(),
+  })
+  .passthrough();
+
+export const cmsPageComparisonTableBlockSchema = z
+  .object({
+    id: z.string().nullable().optional(),
+    blockName: z.string().nullable().optional(),
+    blockType: z.literal("comparisonTable"),
+    eyebrow: z.string().nullable().optional(),
+    sectionTag: z.string().nullable().optional(),
+    heading: z.string(),
+    highlightedPhrase: z.string().nullable().optional(),
+    description: z.string().nullable().optional(),
+    leftColumnLabel: z.string().nullable().optional(),
+    rightColumnLabel: z.string().nullable().optional(),
+    rows: z
+      .array(
+        z.object({
+          id: z.string().nullable().optional(),
+          title: z.string(),
+          connectedApproach: z.string(),
+          traditionalAgency: z.string(),
+        })
+      )
+      .nullable()
+      .optional(),
+  })
+  .passthrough();
+
+export const cmsPagePrincipleRowsBlockSchema = z
+  .object({
+    id: z.string().nullable().optional(),
+    blockName: z.string().nullable().optional(),
+    blockType: z.literal("principleRows"),
+    eyebrow: z.string().nullable().optional(),
+    sectionTag: z.string().nullable().optional(),
+    heading: z.string(),
+    highlightedPhrase: z.string().nullable().optional(),
+    description: z.string().nullable().optional(),
+    items: z
+      .array(
+        z.object({
+          id: z.string().nullable().optional(),
+          stepLabel: z.string().nullable().optional(),
+          title: z.string(),
+          tag: z.string().nullable().optional(),
+          statement: z.string().nullable().optional(),
+          description: z.string(),
+        })
+      )
+      .nullable()
+      .optional(),
+  })
+  .passthrough();
+
+export const cmsPageCaseShowcaseBlockSchema = z
+  .object({
+    id: z.string().nullable().optional(),
+    blockName: z.string().nullable().optional(),
+    blockType: z.literal("caseShowcase"),
+    eyebrow: z.string().nullable().optional(),
+    sectionTag: z.string().nullable().optional(),
+    heading: z.string(),
+    description: z.string().nullable().optional(),
+    ctaLabel: z.string().nullable().optional(),
+    ctaHref: z.string().nullable().optional(),
+    cases: z
+      .array(
+        z.object({
+          id: z.string().nullable().optional(),
+          number: z.string().nullable().optional(),
+          categoryKey: z.enum(["web", "ads", "brand", "ai"]).nullable().optional(),
+          categoryLabel: z.string().nullable().optional(),
+          title: z.string(),
+          clientArchetype: z.string().nullable().optional(),
+          tagline: z.string().nullable().optional(),
+          description: z.string(),
+          primaryMetric: z.string().nullable().optional(),
+          secondaryMetric: z.string().nullable().optional(),
+          badgeText: z.string().nullable().optional(),
+          deliverables: z
+            .array(
+              z.object({
+                id: z.string().nullable().optional(),
+                label: z.string(),
+              })
+            )
+            .nullable()
+            .optional(),
+          href: z.string().nullable().optional(),
+          previewMedia: z.union([z.string(), cmsMediaSchema]).nullable().optional(),
+        })
+      )
+      .nullable()
+      .optional(),
+  })
+  .passthrough();
+
+export const cmsPageFaqSectionBlockSchema = z
+  .object({
+    id: z.string().nullable().optional(),
+    blockName: z.string().nullable().optional(),
+    blockType: z.literal("faqSection"),
+    sectionTitle: z.string().nullable().optional(),
+    faqs: z.array(cmsFaqItemSchema).nullable().optional(),
+  })
+  .passthrough();
+
+export const cmsPageMediaShowcaseBlockSchema = z
+  .object({
+    id: z.string().nullable().optional(),
+    blockName: z.string().nullable().optional(),
+    blockType: z.literal("mediaShowcase"),
+    title: z.string().nullable().optional(),
+    caption: z.string().nullable().optional(),
+    media: z.union([z.string(), cmsMediaSchema]),
+  })
+  .passthrough();
+
+export const cmsPageCallToActionBlockSchema = z
+  .object({
+    id: z.string().nullable().optional(),
+    blockName: z.string().nullable().optional(),
+    blockType: z.literal("callToAction"),
+    badgeText: z.string().nullable().optional(),
+    heading: z.string(),
+    highlightedPhrase: z.string().nullable().optional(),
+    description: z.string().nullable().optional(),
+    buttonLabel: z.string(),
+    buttonHref: z.string(),
+    secondaryButtonLabel: z.string().nullable().optional(),
+    secondaryButtonHref: z.string().nullable().optional(),
+    showContactMeta: z.boolean().nullable().optional(),
+  })
+  .passthrough();
+
+export const cmsPageNewsletterSectionBlockSchema = z
+  .object({
+    id: z.string().nullable().optional(),
+    blockName: z.string().nullable().optional(),
+    blockType: z.literal("newsletterSection"),
+    badgeText: z.string().nullable().optional(),
+    heading: z.string(),
+    highlightedPhrase: z.string().nullable().optional(),
+    description: z.string().nullable().optional(),
+    emailPlaceholder: z.string().nullable().optional(),
+    submitLabel: z.string().nullable().optional(),
+    privacyNote: z.string().nullable().optional(),
+    isSubscriptionEnabled: z.boolean().nullable().optional(),
+  })
+  .passthrough();
+
+export const cmsPageContactFormSectionBlockSchema = z
+  .object({
+    id: z.string().nullable().optional(),
+    blockName: z.string().nullable().optional(),
+    blockType: z.literal("contactFormSection"),
+    eyebrow: z.string().nullable().optional(),
+    sectionTag: z.string().nullable().optional(),
+    heading: z.string(),
+    description: z.string().nullable().optional(),
+    formTitle: z.string().nullable().optional(),
+    submitButtonLabel: z.string().nullable().optional(),
+    formSubtitle: z.string().nullable().optional(),
+    successHeading: z.string().nullable().optional(),
+    successMessage: z.string().nullable().optional(),
+    serviceOptions: z
+      .array(
+        z.object({
+          id: z.string().nullable().optional(),
+          label: z.string(),
+        })
+      )
+      .nullable()
+      .optional(),
+    budgetOptions: z
+      .array(
+        z.object({
+          id: z.string().nullable().optional(),
+          label: z.string(),
+        })
+      )
+      .nullable()
+      .optional(),
+    showStudioDetails: z.boolean().nullable().optional(),
+  })
+  .passthrough();
+
+export const cmsPageSectionBlockSchema = z.discriminatedUnion("blockType", [
+  cmsPageHeroSectionBlockSchema,
+  cmsPageRichContentBlockSchema,
+  cmsPageFeatureGridBlockSchema,
+  cmsPageProcessStepsBlockSchema,
+  cmsPageComparisonTableBlockSchema,
+  cmsPagePrincipleRowsBlockSchema,
+  cmsPageCaseShowcaseBlockSchema,
+  cmsPageFaqSectionBlockSchema,
+  cmsPageMediaShowcaseBlockSchema,
+  cmsPageCallToActionBlockSchema,
+  cmsPageNewsletterSectionBlockSchema,
+  cmsPageContactFormSectionBlockSchema,
+]);
+
+export type CmsPageSectionBlock = z.infer<typeof cmsPageSectionBlockSchema>;
+
+export const PAGE_TEMPLATE_VALUES = [
+  "standard",
+  "home",
+  "about",
+  "services-overview",
+  "blog-overview",
+  "contact",
+  "legal",
+] as const;
+
+export const cmsPageSchema = z
+  .object({
+    id: z.union([z.string(), z.number()]),
+    title: z.string(),
+    slug: z.string(),
+    pageTemplate: z.enum(PAGE_TEMPLATE_VALUES).default("standard"),
+    summary: z.string().nullable().optional(),
+    heroConfig: cmsPageHeroConfigSchema.nullable().optional(),
+    legalMeta: cmsPageLegalMetaSchema.nullable().optional(),
+    content: cmsLexicalStateSchema.nullable().optional(),
+    sections: z.array(cmsPageSectionBlockSchema).nullable().optional(),
+    editorialStatus: z.enum(EDITORIAL_STATUS_VALUES).optional(),
+    _status: z.enum(["draft", "published"]).optional(),
+    publishedAt: z.string().nullable().optional(),
+    updatedAt: z.string().nullable().optional(),
+    createdAt: z.string().nullable().optional(),
+    seo: cmsSeoSchema.nullable().optional(),
+  })
+  .passthrough();
+
+export type CmsPage = z.infer<typeof cmsPageSchema>;
 
 export const cmsWebsiteSettingsSchema = z
   .object({

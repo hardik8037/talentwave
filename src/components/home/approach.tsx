@@ -3,6 +3,11 @@ import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { LiquidGlassPanel } from "@/components/ui/liquid-glass";
 import { ScrollReveal } from "@/components/ui/scroll-reveal";
+import type { CmsPageBlockByType } from "@/lib/cms";
+
+interface ApproachProps {
+  section?: CmsPageBlockByType<"processSteps">;
+}
 
 interface ProcessStage {
   step: string;
@@ -47,7 +52,25 @@ const STAGES: ProcessStage[] = [
   },
 ];
 
-export const Approach: React.FC = () => {
+export const Approach: React.FC<ApproachProps> = ({ section }) => {
+  const eyebrow = section?.eyebrow?.trim() || "OUR PROCESS";
+  const sectionTag = section?.sectionTag?.trim() || "04 / METHODOLOGY";
+  const customTitle = section?.sectionTitle?.trim();
+  const description =
+    section?.sectionDescription?.trim() ||
+    "We operate through four clear, structured stages that keep communication straightforward and deliver predictable business outcomes.";
+
+  const stages: ProcessStage[] =
+    section?.steps && section.steps.length > 0
+      ? section.steps.map((step, idx) => ({
+          step: step.stepLabel?.trim() || String(idx + 1).padStart(2, "0"),
+          name: step.title,
+          tagline: step.tagline?.trim() || "",
+          description: step.description,
+          focus: (step.focusItems ?? []).map((f) => f.item).filter(Boolean),
+        }))
+      : STAGES;
+
   return (
     <section
       id="process"
@@ -61,12 +84,12 @@ export const Approach: React.FC = () => {
             <div className="flex items-center gap-3">
               <span className="w-2 h-2 rounded-full bg-cyan" />
               <span className="font-mono text-xs uppercase tracking-[0.28em] text-cyan font-semibold">
-                OUR PROCESS
+                {eyebrow}
               </span>
             </div>
 
             <span className="font-mono text-xs text-tertiary-text tracking-widest">
-              04 / METHODOLOGY
+              {sectionTag}
             </span>
           </div>
         </ScrollReveal>
@@ -77,17 +100,24 @@ export const Approach: React.FC = () => {
               id="process-heading"
               className="font-display text-3xl sm:text-5xl lg:text-6xl xl:text-7xl font-bold tracking-tight text-primary-text leading-[1.08]"
             >
-              From the first idea to the{" "}
-              <span className="font-editorial italic font-normal text-cyan">
-                final result
-              </span>
-              .
+              {!customTitle ||
+              customTitle === "From the first idea to the final result." ? (
+                <>
+                  From the first idea to the{" "}
+                  <span className="font-editorial italic font-normal text-cyan">
+                    final result
+                  </span>
+                  .
+                </>
+              ) : (
+                customTitle
+              )}
             </h2>
           </div>
 
           <div className="lg:col-span-4">
             <p className="font-body text-secondary-text text-base sm:text-lg leading-relaxed">
-              We operate through four clear, structured stages that keep communication straightforward and deliver predictable business outcomes.
+              {description}
             </p>
           </div>
         </ScrollReveal>
@@ -101,7 +131,7 @@ export const Approach: React.FC = () => {
           />
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-8">
-            {STAGES.map((stg, idx) => (
+            {stages.map((stg, idx) => (
               <ScrollReveal
                 key={stg.step}
                 direction="up"

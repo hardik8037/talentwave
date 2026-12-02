@@ -6,40 +6,55 @@ import { AboutPhilosophy } from "@/components/about/about-philosophy";
 import { AboutProcess } from "@/components/about/about-process";
 import { AboutDifference } from "@/components/about/about-difference";
 import { AboutCta } from "@/components/about/about-cta";
-import { siteConfig } from "@/config/site";
+import {
+  findPageBlock,
+  getCmsConfig,
+  getPageBySlugFromSource,
+  getSiteConfigFromSource,
+} from "@/lib/cms";
+import { buildPageMetadata } from "@/lib/seo/metadata";
 
-export const metadata: Metadata = {
-  title: "About Us — Talentwave Digital | Connected Growth Agency",
-  description:
-    "Talentwave Digital combines strategy, creativity, performance marketing, and modern engineering together to turn ambition into measurable digital advantage.",
-  alternates: {
-    canonical: "https://talentwavedigital.com/about",
-  },
-  openGraph: {
-    title: "About Us — Talentwave Digital | Connected Growth Agency",
-    description:
-      "A digital marketing agency bringing strategy, creativity and technology together to help businesses build stronger brands, reach the right audiences and grow with purpose.",
-    url: "https://talentwavedigital.com/about",
-    siteName: siteConfig.name,
-    locale: "en_US",
-    type: "website",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "About Us — Talentwave Digital | Connected Growth Agency",
-    description:
-      "A digital marketing agency bringing strategy, creativity and technology together to help businesses build stronger brands, reach the right audiences and grow with purpose.",
-  },
-};
+const ABOUT_FALLBACK_TITLE =
+  "About Us — Talentwave Digital | Connected Growth Agency";
+const ABOUT_FALLBACK_DESCRIPTION =
+  "Talentwave Digital combines strategy, creativity, performance marketing, and modern engineering together to turn ambition into measurable digital advantage.";
 
-export default function AboutPage() {
+export async function generateMetadata(): Promise<Metadata> {
+  const [{ page }, { config: siteConfig }] = await Promise.all([
+    getPageBySlugFromSource("about"),
+    getSiteConfigFromSource(),
+  ]);
+  const { cmsOrigin } = getCmsConfig();
+
+  return buildPageMetadata(page, siteConfig, {
+    pathname: "/about",
+    cmsOrigin,
+    fallbackTitle: ABOUT_FALLBACK_TITLE,
+    fallbackDescription: ABOUT_FALLBACK_DESCRIPTION,
+  });
+}
+
+export default async function AboutPage() {
+  const [{ page }, { config: siteConfig }] = await Promise.all([
+    getPageBySlugFromSource("about"),
+    getSiteConfigFromSource(),
+  ]);
+
+  const heroSection = findPageBlock(page, "heroSection");
+  const whoWeAreSection = findPageBlock(page, "featureGrid");
+  const philosophySection = findPageBlock(page, "principleRows");
+  const processSection = findPageBlock(page, "processSteps");
+  const differenceSection = findPageBlock(page, "comparisonTable");
+  const ctaSection = findPageBlock(page, "callToAction");
+
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "AboutPage",
-    name: "About Talentwave Digital",
+    name: `About ${siteConfig.name}`,
     description:
+      page?.summary ||
       "Talentwave Digital is a digital marketing agency bringing strategy, creativity and technology together to help businesses build stronger brands, reach the right audiences and grow with purpose.",
-    url: "https://talentwavedigital.com/about",
+    url: `${siteConfig.url}/about`,
     mainEntity: {
       "@type": "Organization",
       name: siteConfig.name,
@@ -59,22 +74,22 @@ export default function AboutPage() {
       />
 
       {/* SECTION 01 — ABOUT HERO */}
-      <AboutHero />
+      <AboutHero section={heroSection} />
 
       {/* SECTION 02 — WHO WE ARE & CONNECTED DISCIPLINES */}
-      <AboutWhoWeAre />
+      <AboutWhoWeAre section={whoWeAreSection} />
 
       {/* SECTION 03 — OUR PHILOSOPHY */}
-      <AboutPhilosophy />
+      <AboutPhilosophy section={philosophySection} />
 
       {/* SECTION 04 — HOW WE WORK */}
-      <AboutProcess />
+      <AboutProcess section={processSection} />
 
       {/* SECTION 05 — WHAT MAKES OUR APPROACH DIFFERENT */}
-      <AboutDifference />
+      <AboutDifference section={differenceSection} />
 
       {/* SECTION 06 — CLOSING CTA */}
-      <AboutCta />
+      <AboutCta section={ctaSection} site={siteConfig} />
     </main>
   );
 }

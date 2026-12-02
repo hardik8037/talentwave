@@ -4,6 +4,11 @@ import * as React from "react";
 import { Check, X, Shield } from "lucide-react";
 import { LiquidGlassPanel } from "@/components/ui/liquid-glass";
 import { ScrollReveal } from "@/components/ui/scroll-reveal";
+import type { CmsPageBlockByType } from "@/lib/cms";
+
+interface AboutDifferenceProps {
+  section?: CmsPageBlockByType<"comparisonTable">;
+}
 
 interface DifferencePillar {
   title: string;
@@ -49,7 +54,27 @@ const DIFFERENCE_PILLARS: DifferencePillar[] = [
   },
 ];
 
-export const AboutDifference: React.FC = () => {
+export const AboutDifference: React.FC<AboutDifferenceProps> = ({
+  section,
+}) => {
+  const eyebrow =
+    section?.eyebrow?.trim() ||
+    "WHAT SETS US APART // ARCHITECTURAL COMPARISON";
+  const sectionTag = section?.sectionTag?.trim() || "05 / ADVANTAGE";
+  const customHeading = section?.heading?.trim();
+  const description =
+    section?.description?.trim() ||
+    "We designed Talentwave Digital to eliminate the common friction points that make traditional agency partnerships inefficient and frustrating.";
+  const leftColumnLabel =
+    section?.leftColumnLabel?.trim() || "Talentwave Digital Connected Model";
+  const rightColumnLabel =
+    section?.rightColumnLabel?.trim() ||
+    "Traditional Fragmented Agency Model";
+  const rows: DifferencePillar[] =
+    section?.rows && section.rows.length > 0
+      ? section.rows
+      : DIFFERENCE_PILLARS;
+
   return (
     <section
       id="difference"
@@ -63,12 +88,12 @@ export const AboutDifference: React.FC = () => {
             <div className="flex items-center gap-3">
               <span className="w-2 h-2 rounded-full bg-cyan" />
               <span className="font-mono text-xs uppercase tracking-[0.28em] text-cyan font-semibold">
-                WHAT SETS US APART // ARCHITECTURAL COMPARISON
+                {eyebrow}
               </span>
             </div>
 
             <span className="font-mono text-xs text-tertiary-text tracking-widest">
-              05 / ADVANTAGE
+              {sectionTag}
             </span>
           </div>
         </ScrollReveal>
@@ -81,16 +106,24 @@ export const AboutDifference: React.FC = () => {
                 id="difference-heading"
                 className="font-display text-3xl sm:text-5xl md:text-6xl font-bold tracking-tight text-primary-text leading-[1.06]"
               >
-                THE COMPOUND VALUE OF A{" "}
-                <span className="font-editorial italic font-normal text-cyan block sm:inline">
-                  connected partner
-                </span>
-                .
+                {!customHeading ||
+                customHeading ===
+                  "THE COMPOUND VALUE OF A connected partner." ? (
+                  <>
+                    THE COMPOUND VALUE OF A{" "}
+                    <span className="font-editorial italic font-normal text-cyan block sm:inline">
+                      connected partner
+                    </span>
+                    .
+                  </>
+                ) : (
+                  customHeading
+                )}
               </h2>
             </div>
             <div className="lg:col-span-4 flex items-end">
               <p className="font-body text-secondary-text text-base sm:text-lg leading-relaxed">
-                We designed Talentwave Digital to eliminate the common friction points that make traditional agency partnerships inefficient and frustrating.
+                {description}
               </p>
             </div>
           </div>
@@ -111,17 +144,17 @@ export const AboutDifference: React.FC = () => {
               </div>
               <div className="md:col-span-4 font-mono text-xs uppercase tracking-wider text-cyan font-bold flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-cyan" />
-                <span>Talentwave Digital Connected Model</span>
+                <span>{leftColumnLabel}</span>
               </div>
               <div className="hidden md:flex md:col-span-4 font-mono text-xs uppercase tracking-wider text-tertiary-text font-semibold items-center gap-2">
                 <span className="w-1.5 h-1.5 rounded-full bg-tertiary-text/50" />
-                <span>Traditional Fragmented Agency Model</span>
+                <span>{rightColumnLabel}</span>
               </div>
             </div>
 
             {/* Comparison Rows */}
             <div className="divide-y divide-white/[0.06]">
-              {DIFFERENCE_PILLARS.map((pillar, idx) => (
+              {rows.map((pillar, idx) => (
                 <div
                   key={pillar.title}
                   className="grid grid-cols-1 md:grid-cols-12 gap-4 md:gap-6 p-5 sm:p-6 hover:bg-white/[0.02] transition-colors"

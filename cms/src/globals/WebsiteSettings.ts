@@ -6,6 +6,7 @@ import {
   type AuthUserLike,
 } from "@/lib/auth/permissions";
 import { createGlobalAuditAfterChangeHook } from "@/lib/audit/logger";
+import { createGlobalPublishDispatchAfterChangeHook } from "@/lib/publishing/dispatch";
 import { validateSafeHref } from "@/lib/validation/urls";
 
 function validateOptionalHttpUrl(value: unknown): true | string {
@@ -52,7 +53,10 @@ export const WebsiteSettings: GlobalConfig = {
       ),
   },
   hooks: {
-    afterChange: [createGlobalAuditAfterChangeHook("Website Settings", "SETTINGS_UPDATE")],
+    afterChange: [
+      createGlobalAuditAfterChangeHook("Website Settings", "SETTINGS_UPDATE"),
+      createGlobalPublishDispatchAfterChangeHook("website-settings"),
+    ],
   },
   fields: [
     {

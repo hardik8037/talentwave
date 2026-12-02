@@ -8,6 +8,7 @@ import {
   createCollectionAuditAfterChangeHook,
   createCollectionAuditAfterDeleteHook,
 } from "@/lib/audit/logger";
+import { createPublishDispatchAfterChangeHook } from "@/lib/publishing/dispatch";
 import {
   createEditorialBeforeChangeHook,
   createPublicReadDefaultDepthHook,
@@ -78,7 +79,10 @@ export const Services: CollectionConfig = {
   hooks: {
     beforeOperation: [createPublicReadDefaultDepthHook(0)],
     beforeChange: [createEditorialBeforeChangeHook()],
-    afterChange: [createCollectionAuditAfterChangeHook("Service")],
+    afterChange: [
+      createCollectionAuditAfterChangeHook("Service"),
+      createPublishDispatchAfterChangeHook("services"),
+    ],
     afterDelete: [createCollectionAuditAfterDeleteHook("Service")],
   },
   fields: [

@@ -3,6 +3,11 @@
 import * as React from "react";
 import { Headphones, MessageCircle, Compass } from "lucide-react";
 import { ScrollReveal } from "@/components/ui/scroll-reveal";
+import type { CmsPageBlockByType } from "@/lib/cms";
+
+interface ContactNextStepsProps {
+  section?: CmsPageBlockByType<"processSteps">;
+}
 
 interface NextStepItem {
   step: string;
@@ -32,7 +37,38 @@ const NEXT_STEPS: NextStepItem[] = [
   },
 ];
 
-export const ContactNextSteps: React.FC = () => {
+const STEP_ICONS: Record<string, React.ElementType> = {
+  headphones: Headphones,
+  "message-circle": MessageCircle,
+  compass: Compass,
+};
+
+export const ContactNextSteps: React.FC<ContactNextStepsProps> = ({
+  section,
+}) => {
+  const eyebrow =
+    section?.eyebrow?.trim() || "PROCESS CLARITY // CLIENT ONBOARDING";
+  const sectionTag = section?.sectionTag?.trim() || "NEXT STEPS";
+  const customHeading = section?.sectionTitle?.trim();
+  const description =
+    section?.sectionDescription?.trim() ||
+    "We respect your time. Here is our straightforward three-step onboarding process from your initial inquiry to project discovery.";
+  const steps: NextStepItem[] =
+    section?.steps && section.steps.length > 0
+      ? section.steps.map((step, idx) => {
+          const fallback = NEXT_STEPS[idx] ?? NEXT_STEPS[0];
+          return {
+            step: step.stepLabel?.trim() || String(idx + 1).padStart(2, "0"),
+            title: step.title || fallback.title,
+            description: step.description || fallback.description,
+            icon:
+              (step.iconKey && STEP_ICONS[step.iconKey]) ||
+              fallback.icon ||
+              Headphones,
+          };
+        })
+      : NEXT_STEPS;
+
   return (
     <section
       aria-labelledby="next-steps-heading"
@@ -45,12 +81,12 @@ export const ContactNextSteps: React.FC = () => {
             <div className="flex items-center gap-3">
               <span className="w-2 h-2 rounded-full bg-cyan" />
               <span className="font-mono text-xs uppercase tracking-[0.28em] text-cyan font-semibold">
-                PROCESS CLARITY // CLIENT ONBOARDING
+                {eyebrow}
               </span>
             </div>
 
             <span className="font-mono text-xs text-tertiary-text tracking-widest">
-              NEXT STEPS
+              {sectionTag}
             </span>
           </div>
         </ScrollReveal>
@@ -62,21 +98,28 @@ export const ContactNextSteps: React.FC = () => {
               id="next-steps-heading"
               className="font-display text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-primary-text leading-tight"
             >
-              WHAT HAPPENS AFTER{" "}
-              <span className="font-editorial italic font-normal text-cyan">
-                you reach out
-              </span>
-              ?
+              {!customHeading ||
+              customHeading === "WHAT HAPPENS AFTER you reach out?" ? (
+                <>
+                  WHAT HAPPENS AFTER{" "}
+                  <span className="font-editorial italic font-normal text-cyan">
+                    you reach out
+                  </span>
+                  ?
+                </>
+              ) : (
+                customHeading
+              )}
             </h2>
             <p className="font-body text-secondary-text text-base sm:text-lg leading-relaxed">
-              We respect your time. Here is our straightforward three-step onboarding process from your initial inquiry to project discovery.
+              {description}
             </p>
           </div>
         </ScrollReveal>
 
         {/* 3-Step Process Grid */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8">
-          {NEXT_STEPS.map((step, idx) => {
+          {steps.map((step, idx) => {
             const Icon = step.icon;
 
             return (

@@ -104,6 +104,31 @@ export function createSeoField(): Field {
         maxLength: 200,
       },
       {
+        type: "row",
+        fields: [
+          {
+            name: "twitterTitle",
+            label: "Twitter / X Title",
+            type: "text",
+            maxLength: 90,
+            admin: {
+              width: "50%",
+              description: "Optional override; falls back to Open Graph / SEO Title.",
+            },
+          },
+          {
+            name: "twitterDescription",
+            label: "Twitter / X Description",
+            type: "textarea",
+            maxLength: 200,
+            admin: {
+              width: "50%",
+              description: "Optional override; falls back to Open Graph / Meta Description.",
+            },
+          },
+        ],
+      },
+      {
         name: "robots",
         label: "Robots & Indexing Controls",
         type: "group",

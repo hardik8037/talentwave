@@ -5,12 +5,34 @@ import Link from "next/link";
 import { WorldCanvasWrapper } from "@/components/hero/world-canvas-wrapper";
 import { Badge } from "@/components/ui/badge";
 import { ArrowUpRight } from "lucide-react";
+import type { CmsPageHeroConfig } from "@/lib/cms";
 
 interface HeroSectionProps {
   onScrollProgress?: (progress: number) => void;
+  heroConfig?: CmsPageHeroConfig | null;
 }
 
-export const HeroSection: React.FC<HeroSectionProps> = ({ onScrollProgress }) => {
+export const HeroSection: React.FC<HeroSectionProps> = ({
+  onScrollProgress,
+  heroConfig,
+}) => {
+  const topTag =
+    heroConfig?.topTag?.trim() ||
+    "TALENTWAVE DIGITAL · DIGITAL MARKETING AGENCY";
+  const leftWord = heroConfig?.leftWord?.trim() || "DIFFERENT";
+  const rightWord = heroConfig?.rightWord?.trim() || "GROWTH";
+  const manifestoBadge =
+    heroConfig?.manifestoBadge?.trim() || "AGENCY MANIFESTO";
+  const manifestoHeading =
+    heroConfig?.manifestoHeading?.trim() ||
+    "TALENTWAVE DIGITAL IS A DIGITAL MARKETING AGENCY AT THE INTERSECTION OF STRATEGY, CREATIVITY AND TECHNOLOGY. WE BUILD EXPERIENCES THAT HELP BRANDS GROW.";
+  const manifestoBody =
+    heroConfig?.manifestoBody?.trim() ||
+    "We bring marketing campaigns, web experiences, content and automation together to help ambitious businesses build authority and scale.";
+  const cornerPillars =
+    heroConfig?.cornerPillars?.trim() || "STRATEGY · CREATIVE · AUTOMATION";
+  const ctaLabel = heroConfig?.ctaLabel?.trim() || "START A PROJECT";
+  const ctaHref = heroConfig?.ctaHref?.trim() || "/contact";
   const scrollProgressRef = React.useRef(0);
   const scrollTrackRef = React.useRef<HTMLDivElement>(null);
   const heroTypographyRef = React.useRef<HTMLDivElement>(null);
@@ -172,7 +194,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onScrollProgress }) =>
             {/* Top Micro-Utilities (Clean & Uncluttered) */}
             <div className="flex items-center justify-between gap-4">
               <span className="font-mono text-[10px] sm:text-xs uppercase tracking-[0.25em] text-secondary-text hidden sm:inline drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)]">
-                TALENTWAVE DIGITAL · DIGITAL MARKETING AGENCY
+                {topTag}
               </span>
             </div>
 
@@ -184,20 +206,20 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onScrollProgress }) =>
             >
               {/* Desktop / Tablet: Flanking Left & Right */}
               <div className="hidden md:flex items-center justify-between">
-                {/* Left Column: "DIFFERENT" */}
+                {/* Left Column */}
                 <div ref={leftColDesktopRef} className="w-[38%] text-left will-change-transform">
                   <h1 className="font-editorial text-5xl sm:text-7xl md:text-8xl lg:text-9xl xl:text-[10rem] 2xl:text-[11.5rem] leading-[0.88] tracking-tight text-primary-text drop-shadow-[0_8px_32px_rgba(8,9,11,0.95)]">
-                    DIFFERENT
+                    {leftWord}
                   </h1>
                 </div>
 
                 {/* Central Corridor for 3D Sculpture */}
                 <div className="w-[24%] h-24 pointer-events-none" aria-hidden="true" />
 
-                {/* Right Column: "GROWTH" */}
+                {/* Right Column */}
                 <div ref={rightColDesktopRef} className="w-[38%] text-right pt-6 sm:pt-12 will-change-transform">
                   <h1 className="font-editorial text-5xl sm:text-7xl md:text-8xl lg:text-9xl xl:text-[10rem] 2xl:text-[11.5rem] leading-[0.88] tracking-tight text-primary-text drop-shadow-[0_8px_32px_rgba(8,9,11,0.95)]">
-                    GROWTH
+                    {rightWord}
                   </h1>
                 </div>
               </div>
@@ -206,12 +228,12 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onScrollProgress }) =>
               <div className="flex flex-col md:hidden justify-between h-[52vh]">
                 <div ref={leftColMobileRef} className="text-left will-change-transform">
                   <h1 className="font-editorial text-5xl sm:text-6xl leading-none tracking-tight text-primary-text drop-shadow-[0_4px_24px_rgba(8,9,11,0.95)]">
-                    DIFFERENT
+                    {leftWord}
                   </h1>
                 </div>
                 <div ref={rightColMobileRef} className="text-right pt-8 will-change-transform">
                   <h1 className="font-editorial text-5xl sm:text-6xl leading-none tracking-tight text-primary-text drop-shadow-[0_4px_24px_rgba(8,9,11,0.95)]">
-                    GROWTH
+                    {rightWord}
                   </h1>
                 </div>
               </div>
@@ -231,7 +253,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onScrollProgress }) =>
                     size="sm"
                     className="font-mono text-[10px] sm:text-xs tracking-[0.25em] uppercase px-3.5 py-1 bg-[#08090B]/80 border-cyan/40 text-cyan backdrop-blur-md shadow-[0_2px_12px_rgba(0,0,0,0.8)]"
                   >
-                    AGENCY MANIFESTO
+                    {manifestoBadge}
                   </Badge>
                 </div>
 
@@ -240,7 +262,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onScrollProgress }) =>
                   className="font-editorial text-xl sm:text-2xl md:text-3xl lg:text-4xl xl:text-[2.5rem] text-[#E2E8F0] font-normal leading-[1.2] sm:leading-[1.22] tracking-wide uppercase drop-shadow-[0_4px_30px_rgba(0,0,0,0.98)] drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]"
                   style={{ textShadow: "0 2px 14px rgba(0,0,0,0.98), 0 4px 28px rgba(0,0,0,0.95)" }}
                 >
-                  TALENTWAVE DIGITAL IS A DIGITAL MARKETING AGENCY AT THE INTERSECTION OF STRATEGY, CREATIVITY AND TECHNOLOGY. WE BUILD EXPERIENCES THAT HELP BRANDS GROW.
+                  {manifestoHeading}
                 </h2>
 
                 {/* Supporting Principle (Dark White · Razor Sharp Contrast · No Background Box) */}
@@ -248,7 +270,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onScrollProgress }) =>
                   className="font-body text-xs sm:text-sm md:text-base lg:text-lg text-[#CBD5E1] font-normal max-w-2xl mt-4 sm:mt-6 leading-relaxed drop-shadow-[0_2px_16px_rgba(0,0,0,0.95)] drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]"
                   style={{ textShadow: "0 2px 12px rgba(0,0,0,0.95)" }}
                 >
-                  We bring marketing campaigns, web experiences, content and automation together to help ambitious businesses build authority and scale.
+                  {manifestoBody}
                 </p>
               </div>
             </div>
@@ -262,13 +284,13 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onScrollProgress }) =>
               <div className="flex items-end justify-between gap-4 sm:gap-6 pt-4 sm:pt-6">
                 <div className="space-y-1.5 sm:space-y-2 pointer-events-auto">
                   <p className="font-display text-[11px] sm:text-xs uppercase tracking-widest text-secondary-text font-semibold leading-tight drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
-                    STRATEGY · CREATIVE · AUTOMATION
+                    {cornerPillars}
                   </p>
                   <Link
-                    href="/contact"
+                    href={ctaHref}
                     className="inline-flex items-center gap-1.5 font-mono text-[11px] sm:text-xs text-cyan hover:text-white transition-colors group cursor-pointer"
                   >
-                    <span>START A PROJECT</span>
+                    <span>{ctaLabel}</span>
                     <ArrowUpRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                   </Link>
                 </div>

@@ -4,6 +4,7 @@ import {
   createCollectionAuditAfterChangeHook,
   createCollectionAuditAfterDeleteHook,
 } from "@/lib/audit/logger";
+import { createPublishDispatchAfterChangeHook } from "@/lib/publishing/dispatch";
 import { createEditorialBeforeChangeHook } from "@/lib/workflow/editorial";
 import { createLegacyIdField } from "@/fields/legacy";
 import { createSlugField } from "@/fields/slug";
@@ -30,7 +31,10 @@ export const BlogPosts: CollectionConfig = {
   access: buildEditorialCollectionAccess("blogs"),
   hooks: {
     beforeChange: [createEditorialBeforeChangeHook()],
-    afterChange: [createCollectionAuditAfterChangeHook("Blog Post")],
+    afterChange: [
+      createCollectionAuditAfterChangeHook("Blog Post"),
+      createPublishDispatchAfterChangeHook("blog-posts"),
+    ],
     afterDelete: [createCollectionAuditAfterDeleteHook("Blog Post")],
   },
   fields: [

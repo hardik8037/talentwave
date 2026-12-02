@@ -2,6 +2,11 @@
 
 import * as React from "react";
 import { ScrollReveal } from "@/components/ui/scroll-reveal";
+import type { CmsPageBlockByType } from "@/lib/cms";
+
+interface AboutPhilosophyProps {
+  section?: CmsPageBlockByType<"principleRows">;
+}
 
 interface PhilosophyItem {
   number: string;
@@ -59,7 +64,27 @@ const PHILOSOPHIES: PhilosophyItem[] = [
   },
 ];
 
-export const AboutPhilosophy: React.FC = () => {
+export const AboutPhilosophy: React.FC<AboutPhilosophyProps> = ({
+  section,
+}) => {
+  const eyebrow =
+    section?.eyebrow?.trim() || "OUR PHILOSOPHY // 5 FOUNDATIONAL PRINCIPLES";
+  const sectionTag = section?.sectionTag?.trim() || "03 / PRINCIPLES";
+  const customHeading = section?.heading?.trim();
+  const description =
+    section?.description?.trim() ||
+    "Visibility without intent burns budget. We believe in building digital systems where strategic rigor, artistic craft, and measurable performance reinforce one another.";
+  const items: PhilosophyItem[] =
+    section?.items && section.items.length > 0
+      ? section.items.map((item, idx) => ({
+          number: item.stepLabel?.trim() || String(idx + 1).padStart(2, "0"),
+          principle: item.title,
+          thesis: item.description,
+          practiceProof: item.statement?.trim() || "",
+          tag: item.tag?.trim() || `PRINCIPLE ${idx + 1}`,
+        }))
+      : PHILOSOPHIES;
+
   return (
     <section
       id="philosophy"
@@ -73,12 +98,12 @@ export const AboutPhilosophy: React.FC = () => {
             <div className="flex items-center gap-3">
               <span className="w-2 h-2 rounded-full bg-cyan" />
               <span className="font-mono text-xs uppercase tracking-[0.28em] text-cyan font-semibold">
-                OUR PHILOSOPHY // 5 FOUNDATIONAL PRINCIPLES
+                {eyebrow}
               </span>
             </div>
 
             <span className="font-mono text-xs text-tertiary-text tracking-widest">
-              03 / PRINCIPLES
+              {sectionTag}
             </span>
           </div>
         </ScrollReveal>
@@ -91,16 +116,24 @@ export const AboutPhilosophy: React.FC = () => {
                 id="philosophy-heading"
                 className="font-display text-3xl sm:text-5xl md:text-6xl font-bold tracking-tight text-primary-text leading-[1.06]"
               >
-                GOOD MARKETING IS NEVER{" "}
-                <span className="font-editorial italic font-normal text-cyan block sm:inline">
-                  just about being seen
-                </span>
-                .
+                {!customHeading ||
+                customHeading ===
+                  "GOOD MARKETING IS NEVER just about being seen." ? (
+                  <>
+                    GOOD MARKETING IS NEVER{" "}
+                    <span className="font-editorial italic font-normal text-cyan block sm:inline">
+                      just about being seen
+                    </span>
+                    .
+                  </>
+                ) : (
+                  customHeading
+                )}
               </h2>
             </div>
             <div className="lg:col-span-4 flex items-end">
               <p className="font-body text-secondary-text text-base sm:text-lg leading-relaxed">
-                Visibility without intent burns budget. We believe in building digital systems where strategic rigor, artistic craft, and measurable performance reinforce one another.
+                {description}
               </p>
             </div>
           </div>
@@ -108,7 +141,7 @@ export const AboutPhilosophy: React.FC = () => {
 
         {/* Distinctive Typographic Editorial Cadence */}
         <div className="space-y-6 sm:space-y-8">
-          {PHILOSOPHIES.map((item, idx) => (
+          {items.map((item, idx) => (
             <ScrollReveal
               key={item.number}
               direction="up"

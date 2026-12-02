@@ -5,6 +5,11 @@ import { Search, Compass, Rocket, BarChart3, CheckCircle2 } from "lucide-react";
 import { LiquidGlassPanel } from "@/components/ui/liquid-glass";
 import { ScrollReveal } from "@/components/ui/scroll-reveal";
 import { cn } from "@/lib/utils";
+import type { CmsPageBlockByType } from "@/lib/cms";
+
+interface AboutProcessProps {
+  section?: CmsPageBlockByType<"processSteps">;
+}
 
 interface ProcessStage {
   step: string;
@@ -79,9 +84,47 @@ const PROCESS_STAGES: ProcessStage[] = [
   },
 ];
 
-export const AboutProcess: React.FC = () => {
+const STAGE_ICONS: Record<string, React.ElementType> = {
+  search: Search,
+  compass: Compass,
+  rocket: Rocket,
+  "bar-chart": BarChart3,
+};
+
+export const AboutProcess: React.FC<AboutProcessProps> = ({ section }) => {
+  const stages: ProcessStage[] = React.useMemo(() => {
+    if (!section?.steps || section.steps.length === 0) {
+      return PROCESS_STAGES;
+    }
+    return section.steps.map((step, idx) => {
+      const fallback = PROCESS_STAGES[idx] ?? PROCESS_STAGES[0];
+      return {
+        step: step.stepLabel?.trim() || String(idx + 1).padStart(2, "0"),
+        name: step.title || fallback.name,
+        headline: step.tagline?.trim() || fallback.headline,
+        description: step.description || fallback.description,
+        icon:
+          (step.iconKey && STAGE_ICONS[step.iconKey]) ||
+          fallback.icon ||
+          Search,
+        keyActivities:
+          step.focusItems && step.focusItems.length > 0
+            ? step.focusItems.map((f) => f.item).filter(Boolean)
+            : fallback.keyActivities,
+        deliverable: step.deliverable?.trim() || fallback.deliverable,
+      };
+    });
+  }, [section]);
+
   const [activeStageIndex, setActiveStageIndex] = React.useState(0);
-  const activeStage = PROCESS_STAGES[activeStageIndex];
+  const activeStage = stages[activeStageIndex] ?? stages[0];
+  const eyebrow =
+    section?.eyebrow?.trim() || "HOW WE WORK // 4-STAGE DELIVERY SYSTEM";
+  const sectionTag = section?.sectionTag?.trim() || "04 / METHODOLOGY";
+  const customTitle = section?.sectionTitle?.trim();
+  const description =
+    section?.sectionDescription?.trim() ||
+    "A disciplined, sprint-based execution model designed to eliminate guesswork, accelerate launch speed, and deliver verifiable business outcomes.";
 
   return (
     <section
@@ -96,12 +139,12 @@ export const AboutProcess: React.FC = () => {
             <div className="flex items-center gap-3">
               <span className="w-2 h-2 rounded-full bg-cyan" />
               <span className="font-mono text-xs uppercase tracking-[0.28em] text-cyan font-semibold">
-                HOW WE WORK // 4-STAGE DELIVERY SYSTEM
+                {eyebrow}
               </span>
             </div>
 
             <span className="font-mono text-xs text-tertiary-text tracking-widest">
-              04 / METHODOLOGY
+              {sectionTag}
             </span>
           </div>
         </ScrollReveal>
@@ -114,16 +157,23 @@ export const AboutProcess: React.FC = () => {
                 id="process-heading"
                 className="font-display text-3xl sm:text-5xl md:text-6xl font-bold tracking-tight text-primary-text leading-[1.06]"
               >
-                FROM THE FIRST IDEA TO{" "}
-                <span className="font-editorial italic font-normal text-cyan block sm:inline">
-                  measurable growth
-                </span>
-                .
+                {!customTitle ||
+                customTitle === "FROM THE FIRST IDEA TO measurable growth." ? (
+                  <>
+                    FROM THE FIRST IDEA TO{" "}
+                    <span className="font-editorial italic font-normal text-cyan block sm:inline">
+                      measurable growth
+                    </span>
+                    .
+                  </>
+                ) : (
+                  customTitle
+                )}
               </h2>
             </div>
             <div className="lg:col-span-4 flex items-end">
               <p className="font-body text-secondary-text text-base sm:text-lg leading-relaxed">
-                A disciplined, sprint-based execution model designed to eliminate guesswork, accelerate launch speed, and deliver verifiable business outcomes.
+                {description}
               </p>
             </div>
           </div>
@@ -131,7 +181,7 @@ export const AboutProcess: React.FC = () => {
 
         {/* Interactive Milestone Progression Bar (Desktop) */}
         <div className="hidden lg:grid grid-cols-4 gap-4 mb-8">
-          {PROCESS_STAGES.map((stage, idx) => {
+          {stages.map((stage, idx) => {
             const isActive = idx === activeStageIndex;
             const Icon = stage.icon;
 
@@ -251,7 +301,7 @@ export const AboutProcess: React.FC = () => {
 
         {/* Mobile / Tablet Accordion-like Stacked Cards */}
         <div className="lg:hidden space-y-4">
-          {PROCESS_STAGES.map((stage) => {
+          {stages.map((stage) => {
             const Icon = stage.icon;
 
             return (

@@ -15,6 +15,10 @@ import type {
   CmsLexicalNode,
   CmsLexicalState,
   CmsMedia,
+  CmsPage,
+  CmsPageHeroConfig,
+  CmsPageLegalMeta,
+  CmsPageSectionBlock,
   CmsSeo,
   CmsService,
   CmsWebsiteSettings,
@@ -58,6 +62,22 @@ export interface CmsMappedSiteConfig extends SiteConfig {
   defaultSeoTitle: string;
   defaultSeoDescription: string;
   defaultOgImageUrl: string | null;
+}
+
+export interface CmsMappedPage {
+  id: string;
+  title: string;
+  slug: string;
+  pageTemplate: CmsPage["pageTemplate"];
+  summary: string | null;
+  isPublished: boolean;
+  publishedAt: string | null;
+  updatedAt: string | null;
+  heroConfig: CmsPageHeroConfig | null;
+  legalMeta: CmsPageLegalMeta | null;
+  contentLexical: CmsLexicalState | null;
+  sections: CmsPageSectionBlock[];
+  seoMeta: CmsSeo | null;
 }
 
 const DEFAULT_CAPABILITIES_COPY = {
@@ -825,4 +845,61 @@ export function mapCmsWebsiteSettingsToSiteConfig(
       siteConfig.description,
     defaultOgImageUrl: defaultOgImageUrl || null,
   };
+}
+
+/**
+ * Maps a Payload `pages` document into `CmsMappedPage` preserving typed section blocks and metadata.
+ */
+export function mapCmsPageToViewModel(doc: CmsPage): CmsMappedPage {
+  const isPublished =
+    doc.editorialStatus === "published" && doc._status !== "draft";
+
+  return {
+    id: String(doc.id),
+    title: doc.title,
+    slug: doc.slug,
+    pageTemplate: doc.pageTemplate,
+    summary: nonEmpty(doc.summary) ?? null,
+    isPublished,
+    publishedAt: nonEmpty(doc.publishedAt) ?? null,
+    updatedAt: nonEmpty(doc.updatedAt) ?? null,
+    heroConfig: doc.heroConfig ?? null,
+    legalMeta: doc.legalMeta ?? null,
+    contentLexical: doc.content ?? null,
+    sections: Array.isArray(doc.sections) ? doc.sections : [],
+    seoMeta: doc.seo ?? null,
+  };
+}
+
+export type CmsPageBlockByType<T extends CmsPageSectionBlock["blockType"]> =
+  Extract<CmsPageSectionBlock, { blockType: T }>;
+
+/**
+ * Extracts all sections matching a given `blockType` from a mapped CMS page.
+ */
+export function findPageBlocksByType<T extends CmsPageSectionBlock["blockType"]>(
+  page: CmsMappedPage | null | undefined,
+  blockType: T
+): Array<CmsPageBlockByType<T>> {
+  if (!page) {
+    return [];
+  }
+  return page.sections.filter(
+    (block): block is CmsPageBlockByType<T> => block.blockType === blockType
+  );
+}
+
+/**
+ * Finds the first section matching a given `blockType` (and optional predicate) on a mapped CMS page.
+ */
+export function findPageBlock<T extends CmsPageSectionBlock["blockType"]>(
+  page: CmsMappedPage | null | undefined,
+  blockType: T,
+  predicate?: (block: CmsPageBlockByType<T>) => boolean
+): CmsPageBlockByType<T> | undefined {
+  const matches = findPageBlocksByType(page, blockType);
+  if (!predicate) {
+    return matches[0];
+  }
+  return matches.find(predicate);
 }

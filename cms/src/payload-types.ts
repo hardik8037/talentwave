@@ -317,6 +317,14 @@ export interface Service {
     ogTitle?: string | null;
     ogImage?: (string | null) | Media;
     ogDescription?: string | null;
+    /**
+     * Optional override; falls back to Open Graph / SEO Title.
+     */
+    twitterTitle?: string | null;
+    /**
+     * Optional override; falls back to Open Graph / Meta Description.
+     */
+    twitterDescription?: string | null;
     robots?: {
       /**
        * Prevent search engines from indexing this entry.
@@ -616,6 +624,14 @@ export interface BlogPost {
     ogTitle?: string | null;
     ogImage?: (string | null) | Media;
     ogDescription?: string | null;
+    /**
+     * Optional override; falls back to Open Graph / SEO Title.
+     */
+    twitterTitle?: string | null;
+    /**
+     * Optional override; falls back to Open Graph / Meta Description.
+     */
+    twitterDescription?: string | null;
     robots?: {
       /**
        * Prevent search engines from indexing this entry.
@@ -673,6 +689,14 @@ export interface BlogCategory {
     ogTitle?: string | null;
     ogImage?: (string | null) | Media;
     ogDescription?: string | null;
+    /**
+     * Optional override; falls back to Open Graph / SEO Title.
+     */
+    twitterTitle?: string | null;
+    /**
+     * Optional override; falls back to Open Graph / Meta Description.
+     */
+    twitterDescription?: string | null;
     robots?: {
       /**
        * Prevent search engines from indexing this entry.
@@ -698,8 +722,31 @@ export interface Page {
    * URL-friendly unique identifier (auto-generated from title if left empty on creation).
    */
   slug: string;
-  pageTemplate: 'standard' | 'home' | 'about' | 'services-overview' | 'contact' | 'legal';
+  pageTemplate: 'standard' | 'home' | 'about' | 'services-overview' | 'blog-overview' | 'contact' | 'legal';
   summary?: string | null;
+  /**
+   * Controls the editorial text overlay on the Homepage 3D Hero without altering the Three.js scene.
+   */
+  heroConfig?: {
+    topTag?: string | null;
+    leftWord?: string | null;
+    rightWord?: string | null;
+    manifestoBadge?: string | null;
+    manifestoHeading?: string | null;
+    manifestoBody?: string | null;
+    cornerPillars?: string | null;
+    ctaLabel?: string | null;
+    ctaHref?: string | null;
+  };
+  /**
+   * Badge and effective date labels rendered in the legal page header.
+   */
+  legalMeta?: {
+    badgeLabel?: string | null;
+    lastUpdatedLabel?: string | null;
+    effectiveDateLabel?: string | null;
+    showContactCard?: boolean | null;
+  };
   content?: {
     root: {
       type: string;
@@ -720,17 +767,46 @@ export interface Page {
         | {
             eyebrow?: string | null;
             heading: string;
+            /**
+             * Optional phrase within heading styled in italic cyan.
+             */
+            highlightedWord?: string | null;
             subheading?: string | null;
             primaryCtaLabel?: string | null;
             primaryCtaHref?: string | null;
             secondaryCtaLabel?: string | null;
             secondaryCtaHref?: string | null;
+            highlights?:
+              | {
+                  text: string;
+                  id?: string | null;
+                }[]
+              | null;
+            sidePanel?: {
+              eyebrow?: string | null;
+              title?: string | null;
+              items?:
+                | {
+                    title: string;
+                    tagline?: string | null;
+                    bullets?:
+                      | {
+                          label: string;
+                          id?: string | null;
+                        }[]
+                      | null;
+                    id?: string | null;
+                  }[]
+                | null;
+            };
             media?: (string | null) | Media;
             id?: string | null;
             blockName?: string | null;
             blockType: 'heroSection';
           }
         | {
+            eyebrow?: string | null;
+            sectionTag?: string | null;
             sectionTitle?: string | null;
             body: {
               root: {
@@ -752,13 +828,31 @@ export interface Page {
             blockType: 'richContent';
           }
         | {
+            eyebrow?: string | null;
+            sectionTag?: string | null;
+            layoutVariant?: ('pillars-3' | 'disciplines-interactive' | 'services-pillars') | null;
             sectionTitle: string;
             sectionDescription?: string | null;
+            primaryLinkLabel?: string | null;
+            primaryLinkHref?: string | null;
             items?:
               | {
+                  stepLabel?: string | null;
                   title: string;
-                  description: string;
                   tag?: string | null;
+                  role?: string | null;
+                  iconKey?: string | null;
+                  description: string;
+                  inputsFrom?: string | null;
+                  compoundsWith?: string | null;
+                  businessImpact?: string | null;
+                  href?: string | null;
+                  highlights?:
+                    | {
+                        label: string;
+                        id?: string | null;
+                      }[]
+                    | null;
                   id?: string | null;
                 }[]
               | null;
@@ -767,7 +861,11 @@ export interface Page {
             blockType: 'featureGrid';
           }
         | {
+            eyebrow?: string | null;
+            sectionTag?: string | null;
+            layoutVariant?: ('timeline' | 'interactive-tabs' | 'cards-3') | null;
             sectionTitle: string;
+            sectionDescription?: string | null;
             steps?:
               | {
                   /**
@@ -775,13 +873,96 @@ export interface Page {
                    */
                   stepLabel?: string | null;
                   title: string;
+                  tagline?: string | null;
                   description: string;
+                  deliverable?: string | null;
+                  iconKey?: string | null;
+                  focusItems?:
+                    | {
+                        item: string;
+                        id?: string | null;
+                      }[]
+                    | null;
                   id?: string | null;
                 }[]
               | null;
             id?: string | null;
             blockName?: string | null;
             blockType: 'processSteps';
+          }
+        | {
+            eyebrow?: string | null;
+            sectionTag?: string | null;
+            heading: string;
+            highlightedPhrase?: string | null;
+            description?: string | null;
+            leftColumnLabel?: string | null;
+            rightColumnLabel?: string | null;
+            rows?:
+              | {
+                  title: string;
+                  connectedApproach: string;
+                  traditionalAgency: string;
+                  id?: string | null;
+                }[]
+              | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'comparisonTable';
+          }
+        | {
+            eyebrow?: string | null;
+            sectionTag?: string | null;
+            heading: string;
+            highlightedPhrase?: string | null;
+            description?: string | null;
+            items?:
+              | {
+                  stepLabel?: string | null;
+                  title: string;
+                  tag?: string | null;
+                  statement?: string | null;
+                  description: string;
+                  id?: string | null;
+                }[]
+              | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'principleRows';
+          }
+        | {
+            eyebrow?: string | null;
+            sectionTag?: string | null;
+            heading: string;
+            description?: string | null;
+            ctaLabel?: string | null;
+            ctaHref?: string | null;
+            cases?:
+              | {
+                  number?: string | null;
+                  categoryKey?: ('web' | 'ads' | 'brand' | 'ai') | null;
+                  categoryLabel?: string | null;
+                  title: string;
+                  clientArchetype?: string | null;
+                  tagline?: string | null;
+                  description: string;
+                  primaryMetric?: string | null;
+                  secondaryMetric?: string | null;
+                  badgeText?: string | null;
+                  deliverables?:
+                    | {
+                        label: string;
+                        id?: string | null;
+                      }[]
+                    | null;
+                  href?: string | null;
+                  previewMedia?: (string | null) | Media;
+                  id?: string | null;
+                }[]
+              | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'caseShowcase';
           }
         | {
             sectionTitle?: string | null;
@@ -805,13 +986,61 @@ export interface Page {
             blockType: 'mediaShowcase';
           }
         | {
+            badgeText?: string | null;
             heading: string;
+            highlightedPhrase?: string | null;
             description?: string | null;
             buttonLabel: string;
             buttonHref: string;
+            secondaryButtonLabel?: string | null;
+            secondaryButtonHref?: string | null;
+            showContactMeta?: boolean | null;
             id?: string | null;
             blockName?: string | null;
             blockType: 'callToAction';
+          }
+        | {
+            badgeText?: string | null;
+            heading: string;
+            highlightedPhrase?: string | null;
+            description?: string | null;
+            emailPlaceholder?: string | null;
+            submitLabel?: string | null;
+            privacyNote?: string | null;
+            /**
+             * Keep disabled until an active Email Service Provider integration is connected.
+             */
+            isSubscriptionEnabled?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'newsletterSection';
+          }
+        | {
+            eyebrow?: string | null;
+            sectionTag?: string | null;
+            heading: string;
+            description?: string | null;
+            formTitle?: string | null;
+            submitButtonLabel?: string | null;
+            formSubtitle?: string | null;
+            successHeading?: string | null;
+            successMessage?: string | null;
+            serviceOptions?:
+              | {
+                  label: string;
+                  id?: string | null;
+                }[]
+              | null;
+            budgetOptions?:
+              | {
+                  label: string;
+                  id?: string | null;
+                }[]
+              | null;
+            showStudioDetails?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'contactFormSection';
           }
       )[]
     | null;
@@ -852,6 +1081,14 @@ export interface Page {
     ogTitle?: string | null;
     ogImage?: (string | null) | Media;
     ogDescription?: string | null;
+    /**
+     * Optional override; falls back to Open Graph / SEO Title.
+     */
+    twitterTitle?: string | null;
+    /**
+     * Optional override; falls back to Open Graph / Meta Description.
+     */
+    twitterDescription?: string | null;
     robots?: {
       /**
        * Prevent search engines from indexing this entry.
@@ -1188,6 +1425,8 @@ export interface ServicesSelect<T extends boolean = true> {
         ogTitle?: T;
         ogImage?: T;
         ogDescription?: T;
+        twitterTitle?: T;
+        twitterDescription?: T;
         robots?:
           | T
           | {
@@ -1258,6 +1497,8 @@ export interface BlogPostsSelect<T extends boolean = true> {
         ogTitle?: T;
         ogImage?: T;
         ogDescription?: T;
+        twitterTitle?: T;
+        twitterDescription?: T;
         robots?:
           | T
           | {
@@ -1294,6 +1535,8 @@ export interface BlogCategoriesSelect<T extends boolean = true> {
         ogTitle?: T;
         ogImage?: T;
         ogDescription?: T;
+        twitterTitle?: T;
+        twitterDescription?: T;
         robots?:
           | T
           | {
@@ -1313,6 +1556,27 @@ export interface PagesSelect<T extends boolean = true> {
   slug?: T;
   pageTemplate?: T;
   summary?: T;
+  heroConfig?:
+    | T
+    | {
+        topTag?: T;
+        leftWord?: T;
+        rightWord?: T;
+        manifestoBadge?: T;
+        manifestoHeading?: T;
+        manifestoBody?: T;
+        cornerPillars?: T;
+        ctaLabel?: T;
+        ctaHref?: T;
+      };
+  legalMeta?:
+    | T
+    | {
+        badgeLabel?: T;
+        lastUpdatedLabel?: T;
+        effectiveDateLabel?: T;
+        showContactCard?: T;
+      };
   content?: T;
   sections?:
     | T
@@ -1322,11 +1586,37 @@ export interface PagesSelect<T extends boolean = true> {
           | {
               eyebrow?: T;
               heading?: T;
+              highlightedWord?: T;
               subheading?: T;
               primaryCtaLabel?: T;
               primaryCtaHref?: T;
               secondaryCtaLabel?: T;
               secondaryCtaHref?: T;
+              highlights?:
+                | T
+                | {
+                    text?: T;
+                    id?: T;
+                  };
+              sidePanel?:
+                | T
+                | {
+                    eyebrow?: T;
+                    title?: T;
+                    items?:
+                      | T
+                      | {
+                          title?: T;
+                          tagline?: T;
+                          bullets?:
+                            | T
+                            | {
+                                label?: T;
+                                id?: T;
+                              };
+                          id?: T;
+                        };
+                  };
               media?: T;
               id?: T;
               blockName?: T;
@@ -1334,6 +1624,8 @@ export interface PagesSelect<T extends boolean = true> {
         richContent?:
           | T
           | {
+              eyebrow?: T;
+              sectionTag?: T;
               sectionTitle?: T;
               body?: T;
               id?: T;
@@ -1342,14 +1634,32 @@ export interface PagesSelect<T extends boolean = true> {
         featureGrid?:
           | T
           | {
+              eyebrow?: T;
+              sectionTag?: T;
+              layoutVariant?: T;
               sectionTitle?: T;
               sectionDescription?: T;
+              primaryLinkLabel?: T;
+              primaryLinkHref?: T;
               items?:
                 | T
                 | {
+                    stepLabel?: T;
                     title?: T;
-                    description?: T;
                     tag?: T;
+                    role?: T;
+                    iconKey?: T;
+                    description?: T;
+                    inputsFrom?: T;
+                    compoundsWith?: T;
+                    businessImpact?: T;
+                    href?: T;
+                    highlights?:
+                      | T
+                      | {
+                          label?: T;
+                          id?: T;
+                        };
                     id?: T;
                   };
               id?: T;
@@ -1358,13 +1668,103 @@ export interface PagesSelect<T extends boolean = true> {
         processSteps?:
           | T
           | {
+              eyebrow?: T;
+              sectionTag?: T;
+              layoutVariant?: T;
               sectionTitle?: T;
+              sectionDescription?: T;
               steps?:
                 | T
                 | {
                     stepLabel?: T;
                     title?: T;
+                    tagline?: T;
                     description?: T;
+                    deliverable?: T;
+                    iconKey?: T;
+                    focusItems?:
+                      | T
+                      | {
+                          item?: T;
+                          id?: T;
+                        };
+                    id?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        comparisonTable?:
+          | T
+          | {
+              eyebrow?: T;
+              sectionTag?: T;
+              heading?: T;
+              highlightedPhrase?: T;
+              description?: T;
+              leftColumnLabel?: T;
+              rightColumnLabel?: T;
+              rows?:
+                | T
+                | {
+                    title?: T;
+                    connectedApproach?: T;
+                    traditionalAgency?: T;
+                    id?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        principleRows?:
+          | T
+          | {
+              eyebrow?: T;
+              sectionTag?: T;
+              heading?: T;
+              highlightedPhrase?: T;
+              description?: T;
+              items?:
+                | T
+                | {
+                    stepLabel?: T;
+                    title?: T;
+                    tag?: T;
+                    statement?: T;
+                    description?: T;
+                    id?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        caseShowcase?:
+          | T
+          | {
+              eyebrow?: T;
+              sectionTag?: T;
+              heading?: T;
+              description?: T;
+              ctaLabel?: T;
+              ctaHref?: T;
+              cases?:
+                | T
+                | {
+                    number?: T;
+                    categoryKey?: T;
+                    categoryLabel?: T;
+                    title?: T;
+                    clientArchetype?: T;
+                    tagline?: T;
+                    description?: T;
+                    primaryMetric?: T;
+                    secondaryMetric?: T;
+                    badgeText?: T;
+                    deliverables?:
+                      | T
+                      | {
+                          label?: T;
+                          id?: T;
+                        };
+                    href?: T;
+                    previewMedia?: T;
                     id?: T;
                   };
               id?: T;
@@ -1396,10 +1796,57 @@ export interface PagesSelect<T extends boolean = true> {
         callToAction?:
           | T
           | {
+              badgeText?: T;
               heading?: T;
+              highlightedPhrase?: T;
               description?: T;
               buttonLabel?: T;
               buttonHref?: T;
+              secondaryButtonLabel?: T;
+              secondaryButtonHref?: T;
+              showContactMeta?: T;
+              id?: T;
+              blockName?: T;
+            };
+        newsletterSection?:
+          | T
+          | {
+              badgeText?: T;
+              heading?: T;
+              highlightedPhrase?: T;
+              description?: T;
+              emailPlaceholder?: T;
+              submitLabel?: T;
+              privacyNote?: T;
+              isSubscriptionEnabled?: T;
+              id?: T;
+              blockName?: T;
+            };
+        contactFormSection?:
+          | T
+          | {
+              eyebrow?: T;
+              sectionTag?: T;
+              heading?: T;
+              description?: T;
+              formTitle?: T;
+              submitButtonLabel?: T;
+              formSubtitle?: T;
+              successHeading?: T;
+              successMessage?: T;
+              serviceOptions?:
+                | T
+                | {
+                    label?: T;
+                    id?: T;
+                  };
+              budgetOptions?:
+                | T
+                | {
+                    label?: T;
+                    id?: T;
+                  };
+              showStudioDetails?: T;
               id?: T;
               blockName?: T;
             };
@@ -1422,6 +1869,8 @@ export interface PagesSelect<T extends boolean = true> {
         ogTitle?: T;
         ogImage?: T;
         ogDescription?: T;
+        twitterTitle?: T;
+        twitterDescription?: T;
         robots?:
           | T
           | {

@@ -2,29 +2,63 @@ import * as React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
-import { getServicesCatalogFromSource } from "@/lib/cms";
+import {
+  findPageBlock,
+  getCmsConfig,
+  getPageBySlugFromSource,
+  getServicesCatalogFromSource,
+  getSiteConfigFromSource,
+} from "@/lib/cms";
+import { buildPageMetadata } from "@/lib/seo/metadata";
 import { LiquidGlassPanel, LiquidGlassBadge } from "@/components/ui/liquid-glass";
 import { Button } from "@/components/ui/button";
 import { ScrollReveal } from "@/components/ui/scroll-reveal";
 
-export const metadata: Metadata = {
-  title: "Integrated Marketing & Digital Services — Talentwave Digital",
-  description:
-    "Explore our 11 approved digital marketing and engineering practices spanning Growth & Performance, Creative & Engineering, and Automation & Lifecycle.",
-  alternates: {
-    canonical: "https://talentwavedigital.com/services",
-  },
-  openGraph: {
-    title: "Integrated Marketing & Digital Services — Talentwave Digital",
-    description:
-      "Data-driven performance marketing, high-craft web engineering, and autonomous workflow systems engineered to grow ambitious businesses.",
-    url: "https://talentwavedigital.com/services",
-  },
-};
+const SERVICES_FALLBACK_TITLE =
+  "Integrated Marketing & Digital Services — Talentwave Digital";
+const SERVICES_FALLBACK_DESCRIPTION =
+  "Explore our 11 approved digital marketing and engineering practices spanning Growth & Performance, Creative & Engineering, and Automation & Lifecycle.";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const [{ page }, { config: siteConfig }] = await Promise.all([
+    getPageBySlugFromSource("services"),
+    getSiteConfigFromSource(),
+  ]);
+  const { cmsOrigin } = getCmsConfig();
+
+  return buildPageMetadata(page, siteConfig, {
+    pathname: "/services",
+    cmsOrigin,
+    fallbackTitle: SERVICES_FALLBACK_TITLE,
+    fallbackDescription: SERVICES_FALLBACK_DESCRIPTION,
+  });
+}
 
 export default async function ServicesIndexPage() {
-  const { services, serviceCategories } = await getServicesCatalogFromSource();
+  const [{ services, serviceCategories }, { page }] = await Promise.all([
+    getServicesCatalogFromSource(),
+    getPageBySlugFromSource("services"),
+  ]);
   const serviceBySlug = new Map(services.map((svc) => [svc.slug, svc]));
+
+  const heroSection = findPageBlock(page, "heroSection");
+  const ctaSection = findPageBlock(page, "callToAction");
+
+  const heroBadge =
+    heroSection?.eyebrow?.trim() ||
+    `FULL CAPABILITY PORTFOLIO // ${services.length} SERVICES`;
+  const customHeroHeading = heroSection?.heading?.trim();
+  const heroSubheading =
+    heroSection?.subheading?.trim() ||
+    `We architect integrated growth solutions across strategy, high-craft creative, and autonomous systems. Explore our ${services.length} specialized service practices below.`;
+
+  const ctaHeading =
+    ctaSection?.heading?.trim() || "Not sure which services you need?";
+  const ctaDescription =
+    ctaSection?.description?.trim() ||
+    "Tell us your current business objectives and bottlenecks. We will recommend the right combination of services.";
+  const ctaLabel = ctaSection?.buttonLabel?.trim() || "Discuss Your Project";
+  const ctaHref = ctaSection?.buttonHref?.trim() || "/contact";
 
   return (
     <main className="relative min-h-screen bg-[#08090B] text-primary-text selection:bg-[#0CC0FD]/30 selection:text-white pt-32 sm:pt-36 pb-12 sm:pb-16">
@@ -44,19 +78,27 @@ export default async function ServicesIndexPage() {
           <div className="max-w-4xl space-y-4 mb-10 sm:mb-14">
             <LiquidGlassBadge variant="cyan" size="sm">
               <span className="w-1.5 h-1.5 rounded-full bg-cyan animate-pulse" />
-              <span>{`FULL CAPABILITY PORTFOLIO // ${services.length} SERVICES`}</span>
+              <span>{heroBadge}</span>
             </LiquidGlassBadge>
 
             <h1 className="font-display text-4xl sm:text-6xl md:text-7xl lg:text-8xl font-bold tracking-tight text-primary-text leading-[1.02]">
-              Connected services built to{" "}
-              <span className="font-editorial italic font-normal text-cyan">
-                grow brands
-              </span>
-              .
+              {!customHeroHeading ||
+              customHeroHeading ===
+                "Connected services built to grow brands." ? (
+                <>
+                  Connected services built to{" "}
+                  <span className="font-editorial italic font-normal text-cyan">
+                    grow brands
+                  </span>
+                  .
+                </>
+              ) : (
+                customHeroHeading
+              )}
             </h1>
 
             <p className="font-body text-secondary-text text-base sm:text-lg lg:text-xl max-w-2xl leading-relaxed">
-              We architect integrated growth solutions across strategy, high-craft creative, and autonomous systems. Explore our {services.length} specialized service practices below.
+              {heroSubheading}
             </p>
           </div>
         </ScrollReveal>
@@ -149,15 +191,15 @@ export default async function ServicesIndexPage() {
               className="p-8 sm:p-12 text-center space-y-5 rounded-2xl sm:rounded-3xl"
             >
               <h2 className="font-display text-3xl sm:text-4xl md:text-5xl font-bold text-primary-text">
-                Not sure which services you need?
+                {ctaHeading}
               </h2>
               <p className="font-body text-secondary-text text-base sm:text-lg max-w-xl mx-auto">
-                Tell us your current business objectives and bottlenecks. We will recommend the right combination of services.
+                {ctaDescription}
               </p>
               <div className="pt-4 flex justify-center">
-                <Link href="/contact">
+                <Link href={ctaHref}>
                   <Button variant="primary" size="lg" rightIcon={<ArrowRight className="w-4 h-4" />}>
-                    Discuss Your Project
+                    {ctaLabel}
                   </Button>
                 </Link>
               </div>

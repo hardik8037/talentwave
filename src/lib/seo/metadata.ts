@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import {
   resolveCmsMediaUrl,
   type CmsMappedBlogArticle,
+  type CmsMappedPage,
   type CmsMappedService,
   type CmsMappedSiteConfig,
 } from "../cms";
@@ -229,6 +230,80 @@ export function buildBlogPostMetadata(
       title: ogTitle,
       description: ogDescription,
       ...(coverImageAbs ? { images: [coverImageAbs] } : {}),
+    },
+  };
+}
+
+/**
+ * Builds Next.js Metadata for core Website Pages (`/`, `/about`, `/services`, `/blog`, `/contact`, legal pages).
+ */
+export function buildPageMetadata(
+  page: CmsMappedPage | null | undefined,
+  siteConfig: CmsMappedSiteConfig,
+  options: {
+    pathname: string;
+    cmsOrigin: string;
+    fallbackTitle: string;
+    fallbackDescription: string;
+    fallbackKeywords?: string[];
+  }
+): Metadata {
+  const seo = page?.seoMeta;
+
+  const metaTitle =
+    nonEmpty(seo?.seoTitle) ??
+    nonEmpty(options.fallbackTitle) ??
+    siteConfig.defaultSeoTitle;
+
+  const metaDescription =
+    nonEmpty(seo?.metaDescription) ??
+    nonEmpty(page?.summary) ??
+    nonEmpty(options.fallbackDescription) ??
+    siteConfig.defaultSeoDescription;
+
+  const canonicalUrl = resolveCanonicalUrl(
+    options.pathname,
+    seo?.canonicalUrl
+  );
+
+  const ogTitle = nonEmpty(seo?.ogTitle) ?? metaTitle;
+  const ogDescription = nonEmpty(seo?.ogDescription) ?? metaDescription;
+  const twitterTitle = nonEmpty(seo?.twitterTitle) ?? ogTitle;
+  const twitterDescription = nonEmpty(seo?.twitterDescription) ?? ogDescription;
+
+  const cmsOgImage = resolveCmsMediaUrl(seo?.ogImage, options.cmsOrigin, "");
+  const ogImageUrl = resolveAbsolutePublicImageUrl(
+    cmsOgImage || siteConfig.defaultOgImageUrl
+  );
+
+  const cmsKeywords = (seo?.seoKeywords ?? [])
+    .map((k) => k.keyword)
+    .filter(Boolean);
+  const keywords =
+    cmsKeywords.length > 0 ? cmsKeywords : options.fallbackKeywords;
+
+  return {
+    title: metaTitle,
+    description: metaDescription,
+    ...(keywords && keywords.length > 0 ? { keywords } : {}),
+    alternates: {
+      canonical: canonicalUrl,
+    },
+    robots: resolveRobotsMetadata(seo, page ? !page.isPublished : false),
+    openGraph: {
+      title: ogTitle,
+      description: ogDescription,
+      url: canonicalUrl,
+      siteName: siteConfig.name,
+      locale: "en_US",
+      type: "website",
+      ...(ogImageUrl ? { images: [{ url: ogImageUrl }] } : {}),
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: twitterTitle,
+      description: twitterDescription,
+      ...(ogImageUrl ? { images: [ogImageUrl] } : {}),
     },
   };
 }

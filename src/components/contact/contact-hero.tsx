@@ -11,17 +11,43 @@ import {
   Mail,
 } from "lucide-react";
 import { siteConfig } from "@/config/site";
+import type { CmsMappedSiteConfig, CmsPageBlockByType } from "@/lib/cms";
 import { LiquidGlassBadge, LiquidGlassPanel } from "@/components/ui/liquid-glass";
 import { Button } from "@/components/ui/button";
 import { ScrollReveal } from "@/components/ui/scroll-reveal";
 
-export const ContactHero: React.FC = () => {
+interface ContactHeroProps {
+  section?: CmsPageBlockByType<"heroSection">;
+  site?: CmsMappedSiteConfig;
+}
+
+export const ContactHero: React.FC<ContactHeroProps> = ({ section, site }) => {
   const [copied, setCopied] = React.useState(false);
+  const contactEmail = site?.contact.email || siteConfig.contact.email;
+  const eyebrow = section?.eyebrow?.trim() || "GET IN TOUCH // TALENTWAVE DIGITAL";
+  const customHeading = section?.heading?.trim();
+  const subheading =
+    section?.subheading?.trim() ||
+    "Have a project in mind, a business challenge to solve or an idea you'd like to explore? Tell us what you're working on. We'd love to hear from you.";
+  const primaryLabel = section?.primaryCtaLabel?.trim() || "Fill Inquiry Form";
+  const primaryHref = section?.primaryCtaHref?.trim() || "#inquiry-form";
+  const secondaryLabel =
+    section?.secondaryCtaLabel?.trim() || "Email Us Directly";
+  const secondaryHref =
+    section?.secondaryCtaHref?.trim() || `mailto:${contactEmail}`;
+  const highlights =
+    section?.highlights && section.highlights.length > 0
+      ? section.highlights.map((h) => h.text).filter(Boolean)
+      : [
+          "Direct Senior Review",
+          "Sub-24h Response SLA",
+          "Mutual NDA Protection",
+        ];
 
   const handleCopyEmail = (e: React.MouseEvent) => {
     e.preventDefault();
     if (typeof navigator !== "undefined" && navigator.clipboard) {
-      navigator.clipboard.writeText(siteConfig.contact.email);
+      navigator.clipboard.writeText(contactEmail);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     }
@@ -71,7 +97,7 @@ export const ContactHero: React.FC = () => {
               <div className="flex items-center gap-3">
                 <LiquidGlassBadge variant="cyan" size="sm">
                   <span className="w-1.5 h-1.5 rounded-full bg-cyan animate-pulse" />
-                  <span>GET IN TOUCH // TALENTWAVE DIGITAL</span>
+                  <span>{eyebrow}</span>
                 </LiquidGlassBadge>
               </div>
 
@@ -80,57 +106,58 @@ export const ContactHero: React.FC = () => {
                 id="contact-hero-heading"
                 className="font-display text-4xl sm:text-6xl md:text-7xl lg:text-8xl font-bold tracking-tight text-primary-text leading-[1.02]"
               >
-                LET&apos;S MAKE SOMETHING{" "}
-                <span className="font-editorial italic font-normal text-cyan">
-                  meaningful
-                </span>{" "}
-                HAPPEN.
+                {!customHeading ||
+                customHeading === "LET'S MAKE SOMETHING meaningful HAPPEN." ? (
+                  <>
+                    LET&apos;S MAKE SOMETHING{" "}
+                    <span className="font-editorial italic font-normal text-cyan">
+                      meaningful
+                    </span>{" "}
+                    HAPPEN.
+                  </>
+                ) : (
+                  customHeading
+                )}
               </h1>
 
               {/* Supporting Narrative */}
               <p className="font-body text-secondary-text text-base sm:text-lg lg:text-xl max-w-2xl leading-relaxed">
-                Have a project in mind, a business challenge to solve or an idea you&apos;d like to explore? Tell us what you&apos;re working on. We&apos;d love to hear from you.
+                {subheading}
               </p>
 
               {/* Action Buttons */}
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 pt-4 sm:pt-6">
-                <a href="#inquiry-form" className="w-full sm:w-auto">
+                <a href={primaryHref} className="w-full sm:w-auto">
                   <Button
                     variant="primary"
                     size="lg"
                     className="w-full sm:w-auto px-8"
                     rightIcon={<ArrowDown className="w-4 h-4" />}
                   >
-                    Fill Inquiry Form
+                    {primaryLabel}
                   </Button>
                 </a>
 
-                <a href={`mailto:${siteConfig.contact.email}`} className="w-full sm:w-auto">
+                <a href={secondaryHref} className="w-full sm:w-auto">
                   <Button
                     variant="secondary"
                     size="lg"
                     className="w-full sm:w-auto px-8"
                     rightIcon={<Mail className="w-4 h-4 text-cyan" />}
                   >
-                    Email Us Directly
+                    {secondaryLabel}
                   </Button>
                 </a>
               </div>
 
               {/* Verified Quality Commitments */}
               <div className="pt-6 border-t border-white/[0.08] flex flex-wrap items-center gap-6 text-xs font-mono text-tertiary-text">
-                <div className="flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-cyan" />
-                  <span>Direct Senior Review</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-cyan" />
-                  <span>Sub-24h Response SLA</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-cyan" />
-                  <span>Mutual NDA Protection</span>
-                </div>
+                {highlights.map((item) => (
+                  <div key={item} className="flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-cyan" />
+                    <span>{item}</span>
+                  </div>
+                ))}
               </div>
             </ScrollReveal>
           </div>
@@ -206,7 +233,7 @@ export const ContactHero: React.FC = () => {
                               Direct Email Dispatch
                             </span>
                             <span className="text-[10px] text-secondary-text truncate block">
-                              {siteConfig.contact.email}
+                              {contactEmail}
                             </span>
                           </div>
                         </div>

@@ -5,8 +5,29 @@ import Link from "next/link";
 import { ChevronRight, Sparkles, BookOpen, Clock, Shield } from "lucide-react";
 import { LiquidGlassBadge } from "@/components/ui/liquid-glass";
 import { ScrollReveal } from "@/components/ui/scroll-reveal";
+import type { CmsPageBlockByType } from "@/lib/cms";
 
-export const BlogHero: React.FC = () => {
+interface BlogHeroProps {
+  section?: CmsPageBlockByType<"heroSection">;
+}
+
+export const BlogHero: React.FC<BlogHeroProps> = ({ section }) => {
+  const eyebrow =
+    section?.eyebrow?.trim() || "INSIGHTS & JOURNAL // TALENTWAVE DIGITAL";
+  const customHeading = section?.heading?.trim();
+  const subheading =
+    section?.subheading?.trim() ||
+    "Explore practical insights, strategies and perspectives on digital marketing, creative thinking, technology and business growth.";
+  const sideTitle = section?.sidePanel?.title?.trim() || "Editorial Standards";
+  const highlights =
+    section?.highlights && section.highlights.length > 0
+      ? section.highlights.map((h) => h.text).filter(Boolean)
+      : [
+          "Substantive Technical Guides",
+          "Bi-Weekly Practical Dispatches",
+          "Zero Sponsored Content or Fluff",
+        ];
+
   return (
     <section
       aria-labelledby="blog-hero-heading"
@@ -51,7 +72,7 @@ export const BlogHero: React.FC = () => {
               <div className="flex items-center gap-3">
                 <LiquidGlassBadge variant="cyan" size="sm">
                   <span className="w-1.5 h-1.5 rounded-full bg-cyan animate-pulse" />
-                  <span>INSIGHTS & JOURNAL // TALENTWAVE DIGITAL</span>
+                  <span>{eyebrow}</span>
                 </LiquidGlassBadge>
               </div>
 
@@ -60,16 +81,23 @@ export const BlogHero: React.FC = () => {
                 id="blog-hero-heading"
                 className="font-display text-4xl sm:text-6xl md:text-7xl lg:text-[76px] font-bold tracking-tight text-primary-text leading-[1.03]"
               >
-                IDEAS THAT MOVE{" "}
-                <span className="font-editorial italic font-normal text-cyan">
-                  brands
-                </span>{" "}
-                FORWARD.
+                {!customHeading ||
+                customHeading === "IDEAS THAT MOVE brands FORWARD." ? (
+                  <>
+                    IDEAS THAT MOVE{" "}
+                    <span className="font-editorial italic font-normal text-cyan">
+                      brands
+                    </span>{" "}
+                    FORWARD.
+                  </>
+                ) : (
+                  customHeading
+                )}
               </h1>
 
               {/* Supporting Narrative */}
               <p className="font-body text-secondary-text text-base sm:text-lg lg:text-xl max-w-2xl leading-relaxed">
-                Explore practical insights, strategies and perspectives on digital marketing, creative thinking, technology and business growth.
+                {subheading}
               </p>
             </ScrollReveal>
           </div>
@@ -80,22 +108,23 @@ export const BlogHero: React.FC = () => {
               <div className="p-5 rounded-2xl bg-surface/40 border border-white/[0.06] backdrop-blur-md space-y-3 font-mono text-xs text-secondary-text">
                 <div className="flex items-center justify-between pb-2 border-b border-white/[0.06]">
                   <span className="text-[11px] text-cyan uppercase tracking-wider font-semibold">
-                    Editorial Standards
+                    {sideTitle}
                   </span>
                   <Sparkles className="w-3.5 h-3.5 text-cyan" />
                 </div>
-                <div className="flex items-center gap-2.5 text-primary-text">
-                  <BookOpen className="w-3.5 h-3.5 text-cyan shrink-0" />
-                  <span>Substantive Technical Guides</span>
-                </div>
-                <div className="flex items-center gap-2.5 text-primary-text">
-                  <Clock className="w-3.5 h-3.5 text-cyan shrink-0" />
-                  <span>Bi-Weekly Practical Dispatches</span>
-                </div>
-                <div className="flex items-center gap-2.5 text-primary-text">
-                  <Shield className="w-3.5 h-3.5 text-cyan shrink-0" />
-                  <span>Zero Sponsored Content or Fluff</span>
-                </div>
+                {highlights.map((item, idx) => {
+                  const Icon =
+                    idx === 1 ? Clock : idx === 2 ? Shield : BookOpen;
+                  return (
+                    <div
+                      key={item}
+                      className="flex items-center gap-2.5 text-primary-text"
+                    >
+                      <Icon className="w-3.5 h-3.5 text-cyan shrink-0" />
+                      <span>{item}</span>
+                    </div>
+                  );
+                })}
               </div>
             </ScrollReveal>
           </div>
