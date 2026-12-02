@@ -38,3 +38,6 @@ next-env.d.ts
 # local media uploads (non-R2 local dev/test storage)
 media-uploads/
 
+
+# Local database backups
+backups/
