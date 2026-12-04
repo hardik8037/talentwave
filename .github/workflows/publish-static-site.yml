@@ -73,7 +73,7 @@ jobs:
           test -f out/sitemap.xml
           test -f out/robots.txt
           test -f out/.htaccess
-          test -f out/build-manifest.json
+          test -f build-manifest.json
           INDEX_BYTES=$(wc -c < out/index.html)
           if [ "${INDEX_BYTES}" -lt 5000 ]; then
             echo "::error::Exported out/index.html is unexpectedly small (${INDEX_BYTES} bytes)."
