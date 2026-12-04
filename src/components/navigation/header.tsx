@@ -25,22 +25,61 @@ export const Header: React.FC<HeaderProps> = ({
   const [isMegaMenuOpen, setIsMegaMenuOpen] = React.useState(false);
   const [isMobileNavOpen, setIsMobileNavOpen] = React.useState(false);
   const [isScrolled, setIsScrolled] = React.useState(false);
+  const [isHeaderVisible, setIsHeaderVisible] = React.useState(true);
   const timeoutRef = React.useRef<NodeJS.Timeout | null>(null);
   const mobileTriggerRef = React.useRef<HTMLButtonElement>(null);
   const headerRef = React.useRef<HTMLElement>(null);
   const isScrolledRef = React.useRef(false);
+  const isHeaderVisibleRef = React.useRef(true);
+  const lastScrollYRef = React.useRef(0);
+  const scrollAccumulatorRef = React.useRef(0);
 
-  // Detect scroll to tighten header styling (deduplicated & throttled to prevent layout thrashing)
+  // Detect scroll direction & depth: blend cleanly at top, liquid-glass when scrolled up, hide on down-scroll
   React.useEffect(() => {
     let ticking = false;
+    lastScrollYRef.current = window.scrollY;
+
     const handleScroll = () => {
       if (!ticking) {
         window.requestAnimationFrame(() => {
           ticking = false;
-          const scrolled = window.scrollY > 20;
+          const currentY = Math.max(0, window.scrollY);
+          const scrolled = currentY > 20;
           if (scrolled !== isScrolledRef.current) {
             isScrolledRef.current = scrolled;
             setIsScrolled(scrolled);
+          }
+
+          const delta = currentY - lastScrollYRef.current;
+          lastScrollYRef.current = currentY;
+
+          if (currentY <= 24) {
+            scrollAccumulatorRef.current = 0;
+            if (!isHeaderVisibleRef.current) {
+              isHeaderVisibleRef.current = true;
+              setIsHeaderVisible(true);
+            }
+          } else if (delta > 0) {
+            scrollAccumulatorRef.current =
+              Math.max(0, scrollAccumulatorRef.current) + delta;
+            if (
+              scrollAccumulatorRef.current > 10 &&
+              currentY > 96 &&
+              isHeaderVisibleRef.current
+            ) {
+              isHeaderVisibleRef.current = false;
+              setIsHeaderVisible(false);
+            }
+          } else if (delta < 0) {
+            scrollAccumulatorRef.current =
+              Math.min(0, scrollAccumulatorRef.current) + delta;
+            if (
+              scrollAccumulatorRef.current < -6 &&
+              !isHeaderVisibleRef.current
+            ) {
+              isHeaderVisibleRef.current = true;
+              setIsHeaderVisible(true);
+            }
           }
         });
         ticking = true;
@@ -92,16 +131,19 @@ export const Header: React.FC<HeaderProps> = ({
     }
   };
 
+  const keepHeaderShown = isHeaderVisible || isMobileNavOpen || isMegaMenuOpen;
+
   return (
     <header
       ref={headerRef}
       className={cn(
-        "fixed top-0 left-0 w-full z-50 transition-colors duration-200 flex items-center",
+        "fixed top-0 left-0 w-full z-50 transition-all duration-300 ease-out flex items-center",
+        !keepHeaderShown && "-translate-y-full opacity-0 pointer-events-none",
         isMobileNavOpen
           ? "bg-[#08090B] border-b border-white/[0.08] h-[72px] sm:h-[80px]"
           : isScrolled
-          ? "bg-[#08090B]/92 backdrop-blur-md border-b border-white/[0.10] shadow-[0_16px_40px_rgba(0,0,0,0.7)] h-[72px] sm:h-[80px] transform-gpu"
-          : "bg-[#08090B]/40 backdrop-blur-sm border-b border-white/[0.04] h-[76px] sm:h-[88px] transform-gpu"
+            ? "bg-[linear-gradient(180deg,rgba(22,29,38,0.82)_0%,rgba(12,15,20,0.76)_100%)] backdrop-blur-2xl backdrop-saturate-180 border-b border-white/[0.12] shadow-[0_18px_48px_rgba(0,0,0,0.72),inset_0_1px_0_0_rgba(255,255,255,0.16)] h-[72px] sm:h-[80px] transform-gpu"
+            : "bg-transparent border-b border-transparent h-[76px] sm:h-[88px] transform-gpu"
       )}
     >
       {/* Full-Width Edge-to-Edge Navigation Container */}
@@ -124,8 +166,8 @@ export const Header: React.FC<HeaderProps> = ({
                   height={38}
                   unoptimized={Boolean(
                     site?.logoUrl &&
-                      (site.logoUrl.startsWith("http://") ||
-                        site.logoUrl.startsWith("https://"))
+                    (site.logoUrl.startsWith("http://") ||
+                      site.logoUrl.startsWith("https://"))
                   )}
                   className="w-auto h-8 sm:h-9 md:h-10 object-contain transition-transform duration-300 group-hover:scale-105"
                   priority
@@ -137,7 +179,7 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Desktop Navigation Links (Center / Right) */}
           <nav className="hidden lg:flex items-center gap-2 xl:gap-3" aria-label="Main Navigation">
             {MAIN_NAV_ITEMS.map((item) => {
-              const isActive = pathname === item.href;
+              const isActive = !item.external && pathname === item.href;
 
               if (item.hasMegaMenu) {
                 return (
@@ -178,6 +220,19 @@ export const Header: React.FC<HeaderProps> = ({
                       serviceCategories={serviceCategories}
                     />
                   </div>
+                );
+              }
+
+              if (item.external) {
+                return (
+                  <a
+                    key={item.href}
+                    href={item.href}
+                    onMouseEnter={handleMouseEnterOtherNav}
+                    className="relative px-4.5 py-2.5 rounded-full font-display text-[15px] xl:text-[16px] font-medium transition-all duration-200 select-none text-secondary-text hover:text-primary-text hover:bg-white/[0.05] border border-transparent"
+                  >
+                    <span>{item.label}</span>
+                  </a>
                 );
               }
 

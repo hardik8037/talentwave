@@ -58,6 +58,15 @@ const MODULE_LABELS: Record<PermissionModule, { label: string; actions: Record<s
       delete: "Delete Pages",
     },
   },
+  portfolioProjects: {
+    label: "Portfolio Projects",
+    actions: {
+      view: "View Portfolio Projects",
+      create: "Create Draft Portfolio Projects",
+      edit: "Edit Portfolio Projects",
+      delete: "Delete Portfolio Projects",
+    },
+  },
   media: {
     label: "Media Library",
     actions: {

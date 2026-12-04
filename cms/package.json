@@ -19,6 +19,8 @@
     "migrate:legacy": "tsx scripts/migrate-legacy-data.ts",
     "migrate:pages:dry-run": "tsx scripts/migrate-core-pages.ts --dry-run",
     "migrate:pages": "tsx scripts/migrate-core-pages.ts",
+    "migrate:portfolio:dry-run": "tsx scripts/migrate-portfolio-projects.ts --dry-run",
+    "migrate:portfolio": "tsx scripts/migrate-portfolio-projects.ts",
     "migrate:media:r2:dry-run": "tsx scripts/migrate-media-to-r2.ts --dry-run",
     "migrate:media:r2": "tsx scripts/migrate-media-to-r2.ts",
     "provision:owner": "tsx scripts/provision-owner.ts",

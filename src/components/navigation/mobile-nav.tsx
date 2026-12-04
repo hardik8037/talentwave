@@ -107,7 +107,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({
         {/* Navigation Link List */}
         <nav className="space-y-1" aria-label="Mobile Navigation Menu">
           {MAIN_NAV_ITEMS.map((item) => {
-            const isActive = activePath === item.href;
+            const isActive = !item.external && activePath === item.href;
 
             if (item.hasMegaMenu) {
               return (
@@ -170,6 +170,20 @@ export const MobileNav: React.FC<MobileNavProps> = ({
                       ))}
                     </div>
                   )}
+                </div>
+              );
+            }
+
+            if (item.external) {
+              return (
+                <div key={item.href} className="border-b border-white/[0.06] pb-2">
+                  <a
+                    href={item.href}
+                    onClick={onClose}
+                    className="flex items-center justify-between py-3.5 font-display text-xl tracking-tight transition-colors text-white/90 hover:text-cyan font-medium"
+                  >
+                    <span>{item.label}</span>
+                  </a>
                 </div>
               );
             }

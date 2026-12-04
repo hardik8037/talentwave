@@ -57,6 +57,12 @@ const QUICK_NAV_LINKS: QuickNavLink[] = [
     module: "pages",
   },
   {
+    label: "Portfolio Projects",
+    description: "Manage standalone client showcase cases and tracks",
+    href: "/admin/collections/portfolio-projects",
+    module: "portfolioProjects",
+  },
+  {
     label: "Media Library",
     description: "Upload validated images and brand documents",
     href: "/admin/collections/media",

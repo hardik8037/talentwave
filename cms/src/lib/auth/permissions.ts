@@ -9,6 +9,7 @@ export const PERMISSION_MODULES = {
   blogs: ["view", "create", "edit", "delete"],
   categories: ["view", "create", "edit", "delete"],
   pages: ["view", "create", "edit", "delete"],
+  portfolioProjects: ["view", "create", "edit", "delete"],
   media: ["view", "upload", "edit", "delete"],
   inquiries: ["view", "update", "delete"],
   seo: ["view", "edit"],
@@ -71,6 +72,7 @@ export function hasAnyMediaConsumerPermission(
     hasPermission(user, "blogs", "view") ||
     hasPermission(user, "categories", "view") ||
     hasPermission(user, "pages", "view") ||
+    hasPermission(user, "portfolioProjects", "view") ||
     hasPermission(user, "websiteSettings", "view")
   );
 }
@@ -119,7 +121,7 @@ export function publishedOnlyWhere(): Where {
 }
 
 export function buildEditorialCollectionAccess(
-  module: "services" | "blogs" | "pages"
+  module: "services" | "blogs" | "pages" | "portfolioProjects"
 ): {
   read: Access;
   create: Access;
