@@ -1,0 +1,14 @@
+# Portfolio dependencies & build artifacts
+node_modules/
+.next/
+out/
+next-env.d.ts
+build-manifest.json
+build-report.json
+public/cms-media/
+src/lib/cms/media-manifest.json
+
+# Environment files
+.env
+.env.*
+!.env.example

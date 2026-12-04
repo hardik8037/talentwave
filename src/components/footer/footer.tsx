@@ -153,12 +153,21 @@ export const Footer: React.FC<FooterProps> = ({
             <ul className="space-y-3">
               {FOOTER_NAVIGATION.company.map((item) => (
                 <li key={item.href}>
-                  <Link
-                    href={item.href}
-                    className="font-body text-xs sm:text-[13px] text-secondary-text hover:text-primary-text transition-colors"
-                  >
-                    {item.label}
-                  </Link>
+                  {"external" in item && item.external ? (
+                    <a
+                      href={item.href}
+                      className="font-body text-xs sm:text-[13px] text-secondary-text hover:text-primary-text transition-colors"
+                    >
+                      {item.label}
+                    </a>
+                  ) : (
+                    <Link
+                      href={item.href}
+                      className="font-body text-xs sm:text-[13px] text-secondary-text hover:text-primary-text transition-colors"
+                    >
+                      {item.label}
+                    </Link>
+                  )}
                 </li>
               ))}
             </ul>

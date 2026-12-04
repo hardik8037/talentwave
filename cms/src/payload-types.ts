@@ -71,6 +71,7 @@ export interface Config {
     'blog-posts': BlogPost;
     'blog-categories': BlogCategory;
     pages: Page;
+    'portfolio-projects': PortfolioProject;
     media: Media;
     inquiries: Inquiry;
     users: User;
@@ -86,6 +87,7 @@ export interface Config {
     'blog-posts': BlogPostsSelect<false> | BlogPostsSelect<true>;
     'blog-categories': BlogCategoriesSelect<false> | BlogCategoriesSelect<true>;
     pages: PagesSelect<false> | PagesSelect<true>;
+    'portfolio-projects': PortfolioProjectsSelect<false> | PortfolioProjectsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     inquiries: InquiriesSelect<false> | InquiriesSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
@@ -451,6 +453,12 @@ export interface User {
       delete?: boolean | null;
     };
     pages?: {
+      view?: boolean | null;
+      create?: boolean | null;
+      edit?: boolean | null;
+      delete?: boolean | null;
+    };
+    portfolioProjects?: {
       view?: boolean | null;
       create?: boolean | null;
       edit?: boolean | null;
@@ -1105,6 +1113,162 @@ export interface Page {
   _status?: ('draft' | 'published') | null;
 }
 /**
+ * Standalone portfolio projects rendered at https://work.talentwavedigital.com. Publishing here triggers portfolio-only static rebuilds.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "portfolio-projects".
+ */
+export interface PortfolioProject {
+  id: string;
+  /**
+   * Display title in the portfolio showcase and CMS.
+   */
+  title: string;
+  clientName: string;
+  /**
+   * Optional bare hostname, e.g. itcures.com.au
+   */
+  clientDomain?: string | null;
+  /**
+   * Optional live client website URL (https://...).
+   */
+  clientWebsiteUrl?: string | null;
+  growthTrack: 'india' | 'australia' | 'jewellery';
+  /**
+   * Auto-populated from Growth Track when left blank.
+   */
+  trackLabel?: string | null;
+  /**
+   * e.g. Surat, India · Australia · Jewellery Brand
+   */
+  countryMarket: string;
+  servicesDelivered: ('SEO' | 'Web Development' | 'Social Media' | 'Google Ads' | 'AI Jewellery Shoot' | 'AI Reels')[];
+  /**
+   * Optional sector classification (e.g. Hospitality, Automotive).
+   */
+  category?: string | null;
+  /**
+   * Concise partnership summary shown on the showcase card and detail modal.
+   */
+  shortDescription: string;
+  /**
+   * Optional extended editorial notes or scope breakdown displayed inside the project modal.
+   */
+  detailedDescription?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  /**
+   * Defaults to 'Request Similar Work' when omitted.
+   */
+  ctaLabel?: string | null;
+  /**
+   * Optional custom https://, mailto:, or relative CTA target.
+   */
+  ctaUrl?: string | null;
+  /**
+   * Brand card & modal artwork stored in Media Library (R2/local).
+   */
+  projectLogo?: (string | null) | Media;
+  /**
+   * Optional secondary visual or hero mockup.
+   */
+  featuredImage?: (string | null) | Media;
+  /**
+   * Optional additional campaign visuals or creative frames.
+   */
+  galleryImages?:
+    | {
+        image: string | Media;
+        caption?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Search engine and social sharing metadata. Editing requires explicit SEO permissions.
+   */
+  seo?: {
+    /**
+     * Recommended 50-60 characters (max 100).
+     */
+    seoTitle?: string | null;
+    /**
+     * Recommended 120-160 characters for search snippets (max 250).
+     */
+    metaDescription?: string | null;
+    /**
+     * Optional canonical URL override (https://...).
+     */
+    canonicalUrl?: string | null;
+    seoKeywords?:
+      | {
+          keyword: string;
+          id?: string | null;
+        }[]
+      | null;
+    ogTitle?: string | null;
+    ogImage?: (string | null) | Media;
+    ogDescription?: string | null;
+    /**
+     * Optional override; falls back to Open Graph / SEO Title.
+     */
+    twitterTitle?: string | null;
+    /**
+     * Optional override; falls back to Open Graph / Meta Description.
+     */
+    twitterDescription?: string | null;
+    robots?: {
+      /**
+       * Prevent search engines from indexing this entry.
+       */
+      noIndex?: boolean | null;
+      /**
+       * Instruct crawlers not to follow outbound links.
+       */
+      noFollow?: boolean | null;
+    };
+  };
+  /**
+   * URL-friendly unique identifier (auto-generated from title if left empty on creation).
+   */
+  slug: string;
+  /**
+   * Original identifier from the legacy Prisma database for idempotent data migration.
+   */
+  legacyId?: string | null;
+  featured?: boolean | null;
+  /**
+   * Lower numbers appear first in the portfolio grid.
+   */
+  displayOrder?: number | null;
+  /**
+   * Draft/In Review can be set by editors. Publishing, unpublishing, and archiving require explicit publishing authorization.
+   */
+  editorialStatus: 'draft' | 'in_review' | 'published' | 'archived';
+  /**
+   * Automatically stamped when published.
+   */
+  publishedAt?: string | null;
+  /**
+   * Recorded automatically from the authorizing publisher.
+   */
+  publishedBy?: (string | null) | User;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
  * Public website lead submissions. Readable and manageable strictly by authorized team members.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1214,6 +1378,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'pages';
         value: string | Page;
+      } | null)
+    | ({
+        relationTo: 'portfolio-projects';
+        value: string | PortfolioProject;
       } | null)
     | ({
         relationTo: 'media';
@@ -1884,6 +2052,68 @@ export interface PagesSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "portfolio-projects_select".
+ */
+export interface PortfolioProjectsSelect<T extends boolean = true> {
+  title?: T;
+  clientName?: T;
+  clientDomain?: T;
+  clientWebsiteUrl?: T;
+  growthTrack?: T;
+  trackLabel?: T;
+  countryMarket?: T;
+  servicesDelivered?: T;
+  category?: T;
+  shortDescription?: T;
+  detailedDescription?: T;
+  ctaLabel?: T;
+  ctaUrl?: T;
+  projectLogo?: T;
+  featuredImage?: T;
+  galleryImages?:
+    | T
+    | {
+        image?: T;
+        caption?: T;
+        id?: T;
+      };
+  seo?:
+    | T
+    | {
+        seoTitle?: T;
+        metaDescription?: T;
+        canonicalUrl?: T;
+        seoKeywords?:
+          | T
+          | {
+              keyword?: T;
+              id?: T;
+            };
+        ogTitle?: T;
+        ogImage?: T;
+        ogDescription?: T;
+        twitterTitle?: T;
+        twitterDescription?: T;
+        robots?:
+          | T
+          | {
+              noIndex?: T;
+              noFollow?: T;
+            };
+      };
+  slug?: T;
+  legacyId?: T;
+  featured?: T;
+  displayOrder?: T;
+  editorialStatus?: T;
+  publishedAt?: T;
+  publishedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "media_select".
  */
 export interface MediaSelect<T extends boolean = true> {
@@ -2005,6 +2235,14 @@ export interface UsersSelect<T extends boolean = true> {
               delete?: T;
             };
         pages?:
+          | T
+          | {
+              view?: T;
+              create?: T;
+              edit?: T;
+              delete?: T;
+            };
+        portfolioProjects?:
           | T
           | {
               view?: T;

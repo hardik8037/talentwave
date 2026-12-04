@@ -7,13 +7,30 @@ export type FetchLike = (
   init?: RequestInit
 ) => Promise<Response>;
 
+export type GitHubPublishEventType = "cms_publish" | "portfolio_publish";
+
 export interface PublishDispatchResult {
   dispatched: boolean;
   reason: "dispatched" | "disabled" | "unconfigured" | "failed";
   statusCode?: number;
+  eventType?: GitHubPublishEventType;
 }
 
 const VALID_GITHUB_REPO_PATTERN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+
+/**
+ * Resolves the isolated GitHub `repository_dispatch` event type for a CMS resource.
+ * Portfolio resources always route to `portfolio_publish` and never trigger main-site `cms_publish`.
+ */
+export function resolvePublishDispatchEventType(
+  resource: string,
+  explicitEventType?: GitHubPublishEventType
+): GitHubPublishEventType {
+  if (resource === "portfolio-projects") {
+    return "portfolio_publish";
+  }
+  return explicitEventType ?? "cms_publish";
+}
 
 /**
  * Determines whether a document change represents a live-visible publish or unpublish
@@ -40,13 +57,14 @@ export function shouldDispatchPublishEvent(params: {
 }
 
 /**
- * Safely triggers a GitHub Actions `repository_dispatch` (`cms_publish`) when explicitly enabled.
+ * Safely triggers a GitHub Actions `repository_dispatch` (`cms_publish` or `portfolio_publish`) when explicitly enabled.
  * Disabled by default until `GITHUB_DEPLOY_DISPATCH_ENABLED="true"` and credentials are set.
  */
 export async function dispatchGitHubPublishEvent(options: {
   resource: string;
   slug?: string;
   action: "publish" | "update" | "unpublish";
+  eventType?: GitHubPublishEventType;
   fetchFn?: FetchLike;
   env?: Pick<
     CmsEnv,
@@ -55,15 +73,19 @@ export async function dispatchGitHubPublishEvent(options: {
     | "GITHUB_DEPLOY_PAT"
   >;
 }): Promise<PublishDispatchResult> {
+  const eventType = resolvePublishDispatchEventType(
+    options.resource,
+    options.eventType
+  );
   const env = options.env ?? getEnv();
   if (!env.GITHUB_DEPLOY_DISPATCH_ENABLED) {
-    return { dispatched: false, reason: "disabled" };
+    return { dispatched: false, reason: "disabled", eventType };
   }
 
   const repo = env.GITHUB_DEPLOY_REPO.trim();
   const token = env.GITHUB_DEPLOY_PAT.trim();
   if (!VALID_GITHUB_REPO_PATTERN.test(repo) || !token) {
-    return { dispatched: false, reason: "unconfigured" };
+    return { dispatched: false, reason: "unconfigured", eventType };
   }
 
   const fetchFn = options.fetchFn ?? fetch;
@@ -80,7 +102,7 @@ export async function dispatchGitHubPublishEvent(options: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          event_type: "cms_publish",
+          event_type: eventType,
           client_payload: {
             resource: options.resource,
             slug: options.slug ?? null,
@@ -96,6 +118,7 @@ export async function dispatchGitHubPublishEvent(options: {
         dispatched: false,
         reason: "failed",
         statusCode: response.status,
+        eventType,
       };
     }
 
@@ -103,9 +126,10 @@ export async function dispatchGitHubPublishEvent(options: {
       dispatched: true,
       reason: "dispatched",
       statusCode: response.status,
+      eventType,
     };
   } catch {
-    return { dispatched: false, reason: "failed" };
+    return { dispatched: false, reason: "failed", eventType };
   }
 }
 
@@ -114,8 +138,13 @@ export async function dispatchGitHubPublishEvent(options: {
  * strictly for live-published changes when auto-publishing is enabled.
  */
 export function createPublishDispatchAfterChangeHook(
-  resourceName: string
+  resourceName: string,
+  eventType?: GitHubPublishEventType
 ): CollectionAfterChangeHook {
+  const resolvedEventType = resolvePublishDispatchEventType(
+    resourceName,
+    eventType
+  );
   return async ({ doc, previousDoc, req }) => {
     if (
       !shouldDispatchPublishEvent({
@@ -145,6 +174,7 @@ export function createPublishDispatchAfterChangeHook(
           ? ((doc as { slug?: string }).slug ?? undefined)
           : undefined,
       action,
+      eventType: resolvedEventType,
     }).catch(() => undefined);
 
     return doc;

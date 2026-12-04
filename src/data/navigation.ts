@@ -4,10 +4,13 @@
  * No invented services or unauthorized routes.
  */
 
+export const PORTFOLIO_SITE_URL = "https://work.talentwavedigital.com";
+
 export interface NavItem {
   label: string;
   href: string;
   hasMegaMenu?: boolean;
+  external?: boolean;
 }
 
 export interface ServiceItem {
@@ -25,6 +28,7 @@ export interface ServiceCategory {
 export const MAIN_NAV_ITEMS: NavItem[] = [
   { label: "Home", href: "/" },
   { label: "Services", href: "/services", hasMegaMenu: true },
+  { label: "Work", href: PORTFOLIO_SITE_URL, external: true },
   { label: "About", href: "/about" },
   { label: "Blog", href: "/blog" },
   { label: "Contact", href: "/contact" },
@@ -108,6 +112,7 @@ export const SERVICE_CATEGORIES: ServiceCategory[] = [
 export const FOOTER_NAVIGATION = {
   company: [
     { label: "Home", href: "/" },
+    { label: "Work", href: PORTFOLIO_SITE_URL, external: true },
     { label: "About Us", href: "/about" },
     { label: "Services", href: "/services" },
     { label: "Blog", href: "/blog" },

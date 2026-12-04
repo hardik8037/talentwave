@@ -10,6 +10,7 @@ import { BlogPosts } from "@/collections/BlogPosts";
 import { Inquiries } from "@/collections/Inquiries";
 import { Media } from "@/collections/Media";
 import { Pages } from "@/collections/Pages";
+import { PortfolioProjects } from "@/collections/PortfolioProjects";
 import { Services } from "@/collections/Services";
 import { Users } from "@/collections/Users";
 import { WebsiteSettings } from "@/globals/WebsiteSettings";
@@ -64,6 +65,7 @@ function getPayloadConfigPromise(): Promise<SanitizedConfig> {
       BlogPosts,
       BlogCategories,
       Pages,
+      PortfolioProjects,
       Media,
       Inquiries,
       Users,

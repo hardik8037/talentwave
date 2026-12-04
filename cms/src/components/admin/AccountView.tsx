@@ -25,6 +25,7 @@ const MODULE_DISPLAY_NAMES: Record<PermissionModule, string> = {
   blogs: "Blog Posts",
   categories: "Blog Categories",
   pages: "Website Pages",
+  portfolioProjects: "Portfolio Projects",
   media: "Media Library",
   inquiries: "Contact Inquiries",
   seo: "SEO Metadata",

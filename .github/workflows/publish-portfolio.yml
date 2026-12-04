@@ -1,0 +1,329 @@
+name: Publish Standalone Portfolio to Hostinger
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "portfolio/**"
+      - ".github/workflows/publish-portfolio.yml"
+      - "scripts/deploy-portfolio-guard.ts"
+  workflow_dispatch:
+    inputs:
+      deploy_target:
+        description: "Portfolio target: build-only (default) or deploy-portfolio (work.talentwavedigital.com)"
+        type: choice
+        default: "build-only"
+        options:
+          - build-only
+          - deploy-portfolio
+  repository_dispatch:
+    types: [portfolio_publish]
+
+concurrency:
+  group: portfolio-publish-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-validate-portfolio:
+    name: Build & Validate Standalone Portfolio
+    runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'push' ||
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'repository_dispatch' && vars.ENABLE_AUTO_PUBLISH == 'true')
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: portfolio/package-lock.json
+
+      - name: Install portfolio dependencies
+        working-directory: portfolio
+        run: npm ci
+
+      - name: Verify TypeScript, ESLint, and Portfolio Tests
+        working-directory: portfolio
+        run: |
+          npm run typecheck
+          npm run lint
+          npm test
+
+      - name: Build static portfolio export from CMS
+        working-directory: portfolio
+        env:
+          NODE_ENV: production
+          CMS_INTEGRATION_ENABLED: "true"
+          CMS_ALLOW_STATIC_FALLBACK: "false"
+          CMS_API_URL: ${{ secrets.CMS_API_URL }}
+          NEXT_PUBLIC_CMS_URL: ${{ secrets.NEXT_PUBLIC_CMS_URL }}
+          NEXT_PUBLIC_PORTFOLIO_SITE_URL: "https://work.talentwavedigital.com"
+          NEXT_PUBLIC_MAIN_SITE_URL: "https://talentwavedigital.com"
+        run: |
+          if [ -z "${CMS_API_URL}" ] && [ -z "${NEXT_PUBLIC_CMS_URL}" ]; then
+            echo "::error::CMS_API_URL or NEXT_PUBLIC_CMS_URL secret must be configured before building portfolio static export."
+            exit 1
+          fi
+          npm run build:prod
+
+      - name: Verify exported portfolio artifacts
+        working-directory: portfolio
+        run: |
+          test -s out/index.html
+          test -s out/404.html
+          test -s out/sitemap.xml
+          test -s out/robots.txt
+          test -s out/.htaccess
+          test -d out/_next
+          test -n "$(ls -A out/_next)"
+          test -s build-manifest.json
+          test -s build-report.json
+          INDEX_BYTES=$(wc -c < out/index.html)
+          if [ "${INDEX_BYTES}" -lt 5000 ]; then
+            echo "::error::Exported portfolio/out/index.html is unexpectedly small (${INDEX_BYTES} bytes)."
+            exit 1
+          fi
+
+      - name: Upload validated portfolio static export artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: talentwave-portfolio-out
+          path: portfolio/out/
+          include-hidden-files: true
+          retention-days: 7
+
+  deploy-portfolio:
+    name: Deploy Portfolio Static Export (work.talentwavedigital.com)
+    needs: build-and-validate-portfolio
+    if: >-
+      vars.ENABLE_PORTFOLIO_DEPLOY == 'true' &&
+      github.ref == 'refs/heads/main' &&
+      (
+        github.event_name == 'push' ||
+        (github.event_name == 'workflow_dispatch' && inputs.deploy_target == 'deploy-portfolio') ||
+        (github.event_name == 'repository_dispatch' && vars.ENABLE_AUTO_PUBLISH == 'true')
+      )
+    runs-on: ubuntu-latest
+    concurrency:
+      group: hostinger-portfolio-subdomain
+      cancel-in-progress: false
+
+    steps:
+      - name: Check out portfolio deployment guard (fail closed)
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            package.json
+            package-lock.json
+            scripts/deploy-portfolio-guard.ts
+          sparse-checkout-cone-mode: false
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Validate verified Hostinger portfolio target path (fail closed)
+        id: portfolio_guard
+        env:
+          HOSTINGER_PORTFOLIO_TARGET: ${{ secrets.HOSTINGER_PORTFOLIO_TARGET }}
+        run: |
+          npm ci --ignore-scripts
+          GUARD_JSON=$(npx tsx scripts/deploy-portfolio-guard.ts)
+          PORTFOLIO_TARGET_ABS=$(node -e "const d = JSON.parse(process.argv[1]); console.log(d.portfolioTargetAbs)" "${GUARD_JSON}")
+          EXPECTED_HOME=$(node -e "const d = JSON.parse(process.argv[1]); console.log(d.expectedHome)" "${GUARD_JSON}")
+          MAIN_PUBLIC_HTML=$(node -e "const d = JSON.parse(process.argv[1]); console.log(d.mainSitePublicHtmlAbs)" "${GUARD_JSON}")
+          MAIN_STAGING_DIR=$(node -e "const d = JSON.parse(process.argv[1]); console.log(d.mainSiteStagingDirAbs)" "${GUARD_JSON}")
+          PINNED_FINGERPRINT=$(node -e "const d = JSON.parse(process.argv[1]); console.log(d.pinnedHostFingerprint)" "${GUARD_JSON}")
+          echo "portfolio_target_abs=${PORTFOLIO_TARGET_ABS}" >> "${GITHUB_OUTPUT}"
+          echo "expected_home=${EXPECTED_HOME}" >> "${GITHUB_OUTPUT}"
+          echo "main_public_html=${MAIN_PUBLIC_HTML}" >> "${GITHUB_OUTPUT}"
+          echo "main_staging_dir=${MAIN_STAGING_DIR}" >> "${GITHUB_OUTPUT}"
+          echo "pinned_fingerprint=${PINNED_FINGERPRINT}" >> "${GITHUB_OUTPUT}"
+
+      - name: Download validated portfolio static export
+        uses: actions/download-artifact@v4
+        with:
+          name: talentwave-portfolio-out
+          path: dist-portfolio-out/
+
+      - name: Validate downloaded portfolio artifact before SSH upload
+        run: |
+          test -s dist-portfolio-out/index.html
+          test -s dist-portfolio-out/404.html
+          test -s dist-portfolio-out/sitemap.xml
+          test -s dist-portfolio-out/robots.txt
+          test -s dist-portfolio-out/.htaccess
+          test -d dist-portfolio-out/_next
+          test -n "$(ls -A dist-portfolio-out/_next)"
+          npx tsx -e '
+            import fs from "node:fs";
+            import { assertNoPortfolioArtifactCollision } from "./scripts/deploy-portfolio-guard.ts";
+            assertNoPortfolioArtifactCollision(fs.readdirSync("dist-portfolio-out"));
+          '
+
+      - name: Configure SSH transport & verify pinned Hostinger host key
+        env:
+          HOSTINGER_SSH_HOST: ${{ secrets.HOSTINGER_SSH_HOST }}
+          HOSTINGER_SSH_USER: ${{ secrets.HOSTINGER_SSH_USER }}
+          HOSTINGER_SSH_PORT: ${{ secrets.HOSTINGER_SSH_PORT }}
+          HOSTINGER_SSH_KEY: ${{ secrets.HOSTINGER_SSH_KEY }}
+          PINNED_FINGERPRINT: ${{ steps.portfolio_guard.outputs.pinned_fingerprint }}
+        run: |
+          if [ -z "${HOSTINGER_SSH_HOST}" ] || [ -z "${HOSTINGER_SSH_USER}" ] || [ -z "${HOSTINGER_SSH_PORT}" ] || [ -z "${HOSTINGER_SSH_KEY}" ]; then
+            echo "::error::Missing required Hostinger SSH secrets (HOSTINGER_SSH_HOST, HOSTINGER_SSH_USER, HOSTINGER_SSH_PORT, HOSTINGER_SSH_KEY)."
+            exit 1
+          fi
+          if ! [[ "${HOSTINGER_SSH_PORT}" =~ ^[0-9]+$ ]]; then
+            echo "::error::HOSTINGER_SSH_PORT must be a valid numeric port."
+            exit 1
+          fi
+          if ! [[ "${HOSTINGER_SSH_USER}" =~ ^[a-zA-Z0-9._-]+$ ]]; then
+            echo "::error::HOSTINGER_SSH_USER contains invalid characters."
+            exit 1
+          fi
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "${HOSTINGER_SSH_KEY}" > ~/.ssh/hostinger_deploy_key
+          chmod 600 ~/.ssh/hostinger_deploy_key
+
+          SCANNED_KEYS=$(mktemp)
+          ssh-keyscan -T 15 -p "${HOSTINGER_SSH_PORT}" "${HOSTINGER_SSH_HOST}" 2>/dev/null > "${SCANNED_KEYS}" || true
+          if [ ! -s "${SCANNED_KEYS}" ]; then
+            rm -f "${SCANNED_KEYS}"
+            echo "::error::Unable to fetch Hostinger SSH host key from ${HOSTINGER_SSH_HOST}:${HOSTINGER_SSH_PORT}."
+            exit 1
+          fi
+
+          : > ~/.ssh/known_hosts
+          MATCHED=0
+          while IFS= read -r key_line; do
+            [ -z "${key_line}" ] && continue
+            case "${key_line}" in \#*) continue ;; esac
+            KEY_TMP=$(mktemp)
+            printf '%s\n' "${key_line}" > "${KEY_TMP}"
+            FP=$(ssh-keygen -lf "${KEY_TMP}" -E sha256 2>/dev/null | awk '{print $2}' || true)
+            rm -f "${KEY_TMP}"
+            if [ "${FP}" = "${PINNED_FINGERPRINT}" ]; then
+              printf '%s\n' "${key_line}" >> ~/.ssh/known_hosts
+              MATCHED=1
+            fi
+          done < "${SCANNED_KEYS}"
+          rm -f "${SCANNED_KEYS}"
+
+          if [ "${MATCHED}" -ne 1 ]; then
+            rm -f ~/.ssh/known_hosts
+            echo "::error::SSH host key fingerprint verification failed! Expected pinned ${PINNED_FINGERPRINT}. Aborting fail-closed."
+            exit 1
+          fi
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Verify remote portfolio target isolation before upload (fail closed)
+        env:
+          HOSTINGER_SSH_HOST: ${{ secrets.HOSTINGER_SSH_HOST }}
+          HOSTINGER_SSH_USER: ${{ secrets.HOSTINGER_SSH_USER }}
+          HOSTINGER_SSH_PORT: ${{ secrets.HOSTINGER_SSH_PORT }}
+          PORTFOLIO_TARGET_ABS: ${{ steps.portfolio_guard.outputs.portfolio_target_abs }}
+          EXPECTED_HOME: ${{ steps.portfolio_guard.outputs.expected_home }}
+          MAIN_PUBLIC_HTML: ${{ steps.portfolio_guard.outputs.main_public_html }}
+          MAIN_STAGING_DIR: ${{ steps.portfolio_guard.outputs.main_staging_dir }}
+        run: |
+          ssh -i ~/.ssh/hostinger_deploy_key -p "${HOSTINGER_SSH_PORT}" \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile=~/.ssh/known_hosts \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            "${HOSTINGER_SSH_USER}@${HOSTINGER_SSH_HOST}" \
+            bash -s -- "${HOSTINGER_SSH_USER}" "${EXPECTED_HOME}" "${PORTFOLIO_TARGET_ABS}" "${MAIN_PUBLIC_HTML}" "${MAIN_STAGING_DIR}" <<'EOF'
+            set -euo pipefail
+            EXPECTED_USER="$1"
+            EXPECTED_HOME="$2"
+            TARGET_DIR="$3"
+            MAIN_PUBLIC_HTML="$4"
+            MAIN_STAGING_DIR="$5"
+
+            CURRENT_USER=$(whoami)
+            if [ "${CURRENT_USER}" != "${EXPECTED_USER}" ]; then
+              echo "SSH authenticated user mismatch." >&2
+              exit 1
+            fi
+
+            RESOLVED_HOME=$(realpath -m "${HOME}")
+            if [ "${RESOLVED_HOME}" != "${EXPECTED_HOME}" ]; then
+              echo "Unexpected remote HOME path: ${RESOLVED_HOME}." >&2
+              exit 1
+            fi
+
+            if [ ! -d "${TARGET_DIR}" ] || [ -L "${TARGET_DIR}" ] || [ ! -w "${TARGET_DIR}" ]; then
+              echo "Portfolio target directory must exist on Hostinger before deploy (provision work.talentwavedigital.com subdomain first): ${TARGET_DIR}." >&2
+              exit 1
+            fi
+
+            RESOLVED_TARGET=$(realpath "${TARGET_DIR}")
+            if [ "${RESOLVED_TARGET}" != "${TARGET_DIR}" ]; then
+              echo "Resolved portfolio target mismatch: expected ${TARGET_DIR}, got ${RESOLVED_TARGET}." >&2
+              exit 1
+            fi
+
+            if [ "${RESOLVED_TARGET}" = "${MAIN_PUBLIC_HTML}" ] || [[ "${RESOLVED_TARGET}" == "${MAIN_PUBLIC_HTML}/"* ]] || [ "${RESOLVED_TARGET}" = "${MAIN_STAGING_DIR}" ]; then
+              echo "Refusing portfolio target overlapping main site public_html or staging: ${RESOLVED_TARGET}." >&2
+              exit 1
+            fi
+
+            for marker in wp-config.php wp-settings.php wp-admin payload.config.ts payload.config.mjs; do
+              if [ -e "${RESOLVED_TARGET}/${marker}" ]; then
+                echo "Protected WordPress or CMS marker (${marker}) detected inside target; aborting fail-closed." >&2
+                exit 1
+              fi
+            done
+          EOF
+
+      - name: Upload portfolio static export to Hostinger (no delete flag)
+        env:
+          HOSTINGER_SSH_HOST: ${{ secrets.HOSTINGER_SSH_HOST }}
+          HOSTINGER_SSH_USER: ${{ secrets.HOSTINGER_SSH_USER }}
+          HOSTINGER_SSH_PORT: ${{ secrets.HOSTINGER_SSH_PORT }}
+          PORTFOLIO_TARGET_ABS: ${{ steps.portfolio_guard.outputs.portfolio_target_abs }}
+        run: |
+          rsync -az --omit-dir-times -e "ssh -i ~/.ssh/hostinger_deploy_key -p ${HOSTINGER_SSH_PORT} -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/known_hosts -o IdentitiesOnly=yes -o BatchMode=yes" \
+            dist-portfolio-out/ "${HOSTINGER_SSH_USER}@${HOSTINGER_SSH_HOST}:${PORTFOLIO_TARGET_ABS}/"
+
+      - name: Verify deployed portfolio files on Hostinger
+        env:
+          HOSTINGER_SSH_HOST: ${{ secrets.HOSTINGER_SSH_HOST }}
+          HOSTINGER_SSH_USER: ${{ secrets.HOSTINGER_SSH_USER }}
+          HOSTINGER_SSH_PORT: ${{ secrets.HOSTINGER_SSH_PORT }}
+          PORTFOLIO_TARGET_ABS: ${{ steps.portfolio_guard.outputs.portfolio_target_abs }}
+        run: |
+          ssh -i ~/.ssh/hostinger_deploy_key -p "${HOSTINGER_SSH_PORT}" \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile=~/.ssh/known_hosts \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            "${HOSTINGER_SSH_USER}@${HOSTINGER_SSH_HOST}" \
+            bash -s -- "${PORTFOLIO_TARGET_ABS}" <<'EOF'
+            set -euo pipefail
+            TARGET_DIR="$1"
+            test -s "${TARGET_DIR}/index.html"
+            test -s "${TARGET_DIR}/404.html"
+            test -s "${TARGET_DIR}/sitemap.xml"
+            test -s "${TARGET_DIR}/robots.txt"
+            test -s "${TARGET_DIR}/.htaccess"
+            test -d "${TARGET_DIR}/_next"
+            test -n "$(ls -A "${TARGET_DIR}/_next")"
+          EOF
+
+      - name: Clean up temporary SSH key and known_hosts
+        if: always()
+        run: |
+          rm -f ~/.ssh/hostinger_deploy_key ~/.ssh/known_hosts
+          rm -rf dist-portfolio-out
