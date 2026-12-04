@@ -1,4 +1,9 @@
 import type { CollectionConfig } from "payload";
+import {
+  createLivePreviewURL,
+  createPreviewURL,
+  LIVE_PREVIEW_BREAKPOINTS,
+} from "@/lib/preview/url";
 import { buildEditorialCollectionAccess, hasPermission, type AuthUserLike } from "@/lib/auth/permissions";
 import {
   createCollectionAuditAfterChangeHook,
@@ -24,6 +29,11 @@ export const BlogPosts: CollectionConfig = {
     useAsTitle: "title",
     defaultColumns: ["title", "category", "editorialStatus", "featured", "publishedAt"],
     hidden: ({ user }) => !hasPermission(user as AuthUserLike, "blogs", "view"),
+    preview: createPreviewURL("blog-posts"),
+    livePreview: {
+      url: createLivePreviewURL("blog-posts"),
+      breakpoints: LIVE_PREVIEW_BREAKPOINTS,
+    },
   },
   versions: {
     drafts: true,

@@ -1,5 +1,10 @@
 import type { CollectionConfig, Field } from "payload";
 import {
+  createLivePreviewURL,
+  createPreviewURL,
+  LIVE_PREVIEW_BREAKPOINTS,
+} from "@/lib/preview/url";
+import {
   buildEditorialCollectionAccess,
   hasPermission,
   type AuthUserLike,
@@ -71,6 +76,11 @@ export const Services: CollectionConfig = {
       "updatedAt",
     ],
     hidden: ({ user }) => !hasPermission(user as AuthUserLike, "services", "view"),
+    preview: createPreviewURL("services"),
+    livePreview: {
+      url: createLivePreviewURL("services"),
+      breakpoints: LIVE_PREVIEW_BREAKPOINTS,
+    },
   },
   versions: {
     drafts: true,

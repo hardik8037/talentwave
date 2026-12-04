@@ -1,4 +1,9 @@
 import type { CollectionConfig } from "payload";
+import {
+  createLivePreviewURL,
+  createPreviewURL,
+  LIVE_PREVIEW_BREAKPOINTS,
+} from "@/lib/preview/url";
 import { buildEditorialCollectionAccess, hasPermission, type AuthUserLike } from "@/lib/auth/permissions";
 import {
   createCollectionAuditAfterChangeHook,
@@ -27,6 +32,11 @@ export const Pages: CollectionConfig = {
     useAsTitle: "title",
     defaultColumns: ["title", "slug", "pageTemplate", "editorialStatus", "updatedAt"],
     hidden: ({ user }) => !hasPermission(user as AuthUserLike, "pages", "view"),
+    preview: createPreviewURL("pages"),
+    livePreview: {
+      url: createLivePreviewURL("pages"),
+      breakpoints: LIVE_PREVIEW_BREAKPOINTS,
+    },
   },
   versions: {
     drafts: true,
