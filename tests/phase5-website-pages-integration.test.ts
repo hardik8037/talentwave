@@ -11,6 +11,13 @@ import {
   validateStagingTargetPath,
 } from "../scripts/deploy-target-guard";
 import {
+  assertNoProtectedCollisionInArtifact,
+  EXPECTED_HOSTINGER_SSH_FINGERPRINT,
+  EXPECTED_PRODUCTION_PUBLIC_HTML,
+  ProductionTargetValidationError,
+  validateProductionTargetPath,
+} from "../scripts/deploy-production-guard";
+import {
   cmsPageSchema,
   findPageBlock,
   findPageBlocksByType,
@@ -319,22 +326,35 @@ describe("Talentwave Digital — Phase 5 Website Pages Integration & Publishing 
     assert.equal(inquiry.sourcePage, "/contact");
   });
 
-  test("5. GitHub Actions publish workflow enforces isolated staging, zero rsync --delete, and disabled-by-default flags", async () => {
+  test("5. GitHub Actions publish workflow enforces automatic main production deploy, isolated staging, host key pinning, and zero destructive rsync", async () => {
     const workflowPath = path.resolve(
       process.cwd(),
       ".github/workflows/publish-static-site.yml"
     );
     const yaml = await fs.readFile(workflowPath, "utf8");
+    assert.ok(/^\s*push:\s*\n\s*branches:\s*\n\s*-\s*main\b/m.test(yaml));
     assert.ok(yaml.includes("workflow_dispatch:"));
+    assert.ok(yaml.includes('default: "build-only"'));
     assert.ok(yaml.includes("repository_dispatch:"));
     assert.ok(yaml.includes("types: [cms_publish]"));
-    assert.equal(/^\s*push:/m.test(yaml), false);
     assert.ok(yaml.includes("cancel-in-progress: false"));
+    assert.ok(yaml.includes("hostinger-production-public-html"));
     assert.ok(yaml.includes("vars.ENABLE_AUTO_PUBLISH == 'true'"));
     assert.ok(yaml.includes("vars.ENABLE_HOSTINGER_DEPLOY == 'true'"));
     assert.ok(yaml.includes("domains/talentwavedigital.com/nextjs-staging-preview"));
     assert.ok(yaml.includes("scripts/deploy-target-guard.ts"));
-    assert.equal(/\brsync\b[^\n]*--delete\b/.test(yaml), false);
+    assert.ok(yaml.includes("github.ref == 'refs/heads/main'"));
+    assert.ok(yaml.includes("scripts/deploy-production-guard.ts"));
+    assert.ok(yaml.includes(EXPECTED_PRODUCTION_PUBLIC_HTML));
+    assert.ok(yaml.includes("steps.prod_guard.outputs.pinned_fingerprint"));
+    assert.equal(EXPECTED_HOSTINGER_SSH_FINGERPRINT, "SHA256:CnxlXgFMF7SAg+lgm9pPtqwe5tfdmPCaF3F1b1wa62U");
+    assert.ok(yaml.includes("StrictHostKeyChecking=yes"));
+    assert.ok(yaml.includes("--exclude='/preview/'"));
+    assert.ok(yaml.includes("--exclude='/wordpress-old/'"));
+    assert.ok(yaml.includes("--exclude='/.private/'"));
+    assert.ok(yaml.includes("--exclude='/.tmb/'"));
+    assert.equal(/\brsync\b[\s\S]*?--delete\b/.test(yaml), false);
+    assert.equal(/\brm\s+-rf\b/.test(yaml), false);
     assert.equal(yaml.includes("HOSTINGER_DOMAIN_DIR"), false);
     assert.ok(yaml.includes("npm run build:prod"));
 
@@ -344,6 +364,126 @@ describe("Talentwave Digital — Phase 5 Website Pages Integration & Publishing 
     assert.equal(defaultCfg.stagingDeployEnabled, false);
     assert.equal(defaultCfg.autoPublishEnabled, false);
     assert.equal(defaultCfg.paths.stagingRoot, DEFAULT_ISOLATED_STAGING_DIR);
+
+    // Verify exact normalized `if:` expressions and evaluate them deterministically without dynamic code execution
+    const extractJobIf = (jobName: string): string => {
+      const match = yaml.match(
+        new RegExp(`^  ${jobName}:[\\s\\S]*?^    if: >-[\\r\\n]+([\\s\\S]*?)(?=^    [a-z-]+:)`, "m")
+      );
+      assert.ok(match, `Could not extract if condition for job ${jobName}`);
+      return match[1].replace(/\s+/g, " ").trim();
+    };
+
+    const prodIfExpr = extractJobIf("deploy-production");
+    const stagingIfExpr = extractJobIf("deploy-isolated-staging");
+
+    assert.equal(
+      prodIfExpr,
+      "github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy_target == 'production'))"
+    );
+    assert.equal(
+      stagingIfExpr,
+      "vars.ENABLE_HOSTINGER_DEPLOY == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.deploy_target == 'stage-preview') || github.event_name == 'repository_dispatch')"
+    );
+
+    const evalGhaIf = (
+      expr: string,
+      ctx: {
+        ref: string;
+        eventName: string;
+        deployTarget?: string;
+        enableHostingerDeploy?: string;
+      }
+    ): boolean => {
+      const tokenMatches = expr.match(/&&|\|\||==|\(|\)|'[^']*'|[A-Za-z_][A-Za-z0-9_.]*/g) ?? [];
+      assert.equal(
+        tokenMatches.join("").replace(/\s+/g, ""),
+        expr.replace(/\s+/g, ""),
+        `Unexpected characters in workflow expression: ${expr}`
+      );
+      let idx = 0;
+
+      const resolveAtom = (token: string): string => {
+        if (token.startsWith("'") && token.endsWith("'")) {
+          return token.slice(1, -1);
+        }
+        switch (token) {
+          case "github.ref":
+            return ctx.ref;
+          case "github.event_name":
+            return ctx.eventName;
+          case "inputs.deploy_target":
+            return ctx.deployTarget ?? "";
+          case "vars.ENABLE_HOSTINGER_DEPLOY":
+            return ctx.enableHostingerDeploy ?? "";
+          default:
+            throw new Error(`Unsupported workflow expression identifier: ${token}`);
+        }
+      };
+
+      const parsePrimary = (): boolean => {
+        if (tokenMatches[idx] === "(") {
+          idx += 1;
+          const inner = parseOr();
+          assert.equal(tokenMatches[idx], ")", "Expected closing parenthesis");
+          idx += 1;
+          return inner;
+        }
+        const lhs = resolveAtom(tokenMatches[idx++] ?? "");
+        assert.equal(tokenMatches[idx++], "==", "Expected equality operator");
+        const rhs = resolveAtom(tokenMatches[idx++] ?? "");
+        return lhs === rhs;
+      };
+
+      const parseAnd = (): boolean => {
+        let value = parsePrimary();
+        while (tokenMatches[idx] === "&&") {
+          idx += 1;
+          const right = parsePrimary();
+          value = value && right;
+        }
+        return value;
+      };
+
+      const parseOr = (): boolean => {
+        let value = parseAnd();
+        while (tokenMatches[idx] === "||") {
+          idx += 1;
+          const right = parseAnd();
+          value = value || right;
+        }
+        return value;
+      };
+
+      const result = parseOr();
+      assert.equal(idx, tokenMatches.length, "Unexpected trailing tokens in workflow expression");
+      return result;
+    };
+
+    // 1. Push to main deploys ONLY to production
+    assert.equal(evalGhaIf(prodIfExpr, { ref: "refs/heads/main", eventName: "push", enableHostingerDeploy: "true" }), true);
+    assert.equal(evalGhaIf(stagingIfExpr, { ref: "refs/heads/main", eventName: "push", enableHostingerDeploy: "true" }), false);
+
+    // 2. Manual production deploy allowed ONLY on main + deploy_target == 'production'
+    assert.equal(evalGhaIf(prodIfExpr, { ref: "refs/heads/main", eventName: "workflow_dispatch", deployTarget: "production" }), true);
+    assert.equal(evalGhaIf(stagingIfExpr, { ref: "refs/heads/main", eventName: "workflow_dispatch", deployTarget: "production", enableHostingerDeploy: "true" }), false);
+
+    // 3. Manual production deploy from ANY non-main branch is skipped
+    assert.equal(evalGhaIf(prodIfExpr, { ref: "refs/heads/feature-test", eventName: "workflow_dispatch", deployTarget: "production" }), false);
+    assert.equal(evalGhaIf(prodIfExpr, { ref: "refs/tags/v1.0.0", eventName: "workflow_dispatch", deployTarget: "production" }), false);
+
+    // 4. Manual build-only NEVER deploys to production or staging (even on main)
+    assert.equal(evalGhaIf(prodIfExpr, { ref: "refs/heads/main", eventName: "workflow_dispatch", deployTarget: "build-only" }), false);
+    assert.equal(evalGhaIf(stagingIfExpr, { ref: "refs/heads/main", eventName: "workflow_dispatch", deployTarget: "build-only", enableHostingerDeploy: "true" }), false);
+
+    // 5. Manual stage-preview uses isolated staging only (never production)
+    assert.equal(evalGhaIf(prodIfExpr, { ref: "refs/heads/main", eventName: "workflow_dispatch", deployTarget: "stage-preview" }), false);
+    assert.equal(evalGhaIf(stagingIfExpr, { ref: "refs/heads/main", eventName: "workflow_dispatch", deployTarget: "stage-preview", enableHostingerDeploy: "true" }), true);
+    assert.equal(evalGhaIf(stagingIfExpr, { ref: "refs/heads/main", eventName: "workflow_dispatch", deployTarget: "stage-preview", enableHostingerDeploy: "false" }), false);
+
+    // 6. CMS repository_dispatch never triggers production deploy
+    assert.equal(evalGhaIf(prodIfExpr, { ref: "refs/heads/main", eventName: "repository_dispatch" }), false);
+    assert.equal(evalGhaIf(stagingIfExpr, { ref: "refs/heads/main", eventName: "repository_dispatch", enableHostingerDeploy: "true" }), true);
   });
 
   test("6. Staging path guard rejects WordPress public_html, traversal, empty, and malformed paths while accepting isolated staging targets", () => {
@@ -461,6 +601,101 @@ describe("Talentwave Digital — Phase 5 Website Pages Integration & Publishing 
       );
     } finally {
       await fs.rm(tmpHome, { recursive: true, force: true });
+    }
+  });
+
+  test("8. Production path guard validates exact public_html target, prevents protected collisions, and non-destructive rsync preserves protected dirs", async () => {
+    const valid = validateProductionTargetPath(EXPECTED_PRODUCTION_PUBLIC_HTML);
+    assert.equal(valid.productionTargetAbs, EXPECTED_PRODUCTION_PUBLIC_HTML);
+    assert.equal(valid.pinnedHostFingerprint, EXPECTED_HOSTINGER_SSH_FINGERPRINT);
+    assert.deepEqual([...valid.protectedDirs], ["preview", "wordpress-old", ".private", ".tmb"]);
+
+    const rejectedTargets: Array<{ label: string; input: unknown }> = [
+      { label: "Empty", input: "" },
+      { label: "Relative path", input: "domains/talentwavedigital.com/public_html" },
+      { label: "Trailing slash", input: `${EXPECTED_PRODUCTION_PUBLIC_HTML}/` },
+      { label: "Double slash", input: `/home/u787851678//domains/talentwavedigital.com/public_html` },
+      { label: "Staging path", input: "/home/u787851678/domains/talentwavedigital.com/nextjs-staging-preview" },
+      { label: "CMS subdomain path", input: "/home/u787851678/domains/cms.talentwavedigital.com/public_html" },
+      { label: "Domain root", input: "/home/u787851678/domains/talentwavedigital.com" },
+      { label: "Home root", input: "/home/u787851678" },
+      { label: "Subpath inside public_html", input: `${EXPECTED_PRODUCTION_PUBLIC_HTML}/preview` },
+      { label: "Traversal", input: "/home/u787851678/domains/talentwavedigital.com/staging/../public_html" },
+      { label: "Shell metachar", input: `${EXPECTED_PRODUCTION_PUBLIC_HTML};rm -rf /` },
+    ];
+
+    for (const c of rejectedTargets) {
+      assert.throws(
+        () => validateProductionTargetPath(c.input),
+        ProductionTargetValidationError,
+        `Expected production guard to reject ${c.label}`
+      );
+    }
+
+    assert.doesNotThrow(() =>
+      assertNoProtectedCollisionInArtifact(["index.html", "404.html", ".htaccess", "_next", "services", "blog"])
+    );
+    for (const badEntry of ["preview", "wordpress-old", ".private", ".tmb", "wp-config.php", ".env.production", "cms"]) {
+      assert.throws(
+        () => assertNoProtectedCollisionInArtifact(["index.html", badEntry]),
+        ProductionTargetValidationError,
+        `Expected artifact guard to reject collision with ${badEntry}`
+      );
+    }
+
+    // Verify rsync with production exclusions and zero delete flag leaves protected dirs untouched
+    const tmpRoot = await fs.mkdtemp(path.join(os.tmpdir(), "tw-prod-sync-"));
+    try {
+      const distOut = path.join(tmpRoot, "dist-out");
+      const prodHtml = path.join(tmpRoot, "public_html");
+      await fs.mkdir(distOut, { recursive: true });
+      await fs.writeFile(path.join(distOut, "index.html"), "<html>new-static</html>", "utf8");
+      await fs.writeFile(path.join(distOut, ".htaccess"), "DirectoryIndex index.html\n", "utf8");
+
+      for (const dir of valid.protectedDirs) {
+        await fs.mkdir(path.join(prodHtml, dir), { recursive: true });
+        await fs.writeFile(path.join(prodHtml, dir, "marker.txt"), `preserve-${dir}`, "utf8");
+      }
+
+      execFileSync("rsync", [
+        "-az",
+        "--exclude=/preview/",
+        "--exclude=/wordpress-old/",
+        "--exclude=/.private/",
+        "--exclude=/.tmb/",
+        `${distOut}/`,
+        `${prodHtml}/`,
+      ]);
+
+      assert.equal(
+        await fs.readFile(path.join(prodHtml, "index.html"), "utf8"),
+        "<html>new-static</html>"
+      );
+      for (const dir of valid.protectedDirs) {
+        assert.equal(
+          await fs.readFile(path.join(prodHtml, dir, "marker.txt"), "utf8"),
+          `preserve-${dir}`
+        );
+      }
+
+      // Also confirm deployment succeeds when optional preview/ is absent and never recreates it
+      await fs.rm(path.join(prodHtml, "preview"), { recursive: true, force: true });
+      execFileSync("rsync", [
+        "-az",
+        "--exclude=/preview/",
+        "--exclude=/wordpress-old/",
+        "--exclude=/.private/",
+        "--exclude=/.tmb/",
+        `${distOut}/`,
+        `${prodHtml}/`,
+      ]);
+      await assert.rejects(() => fs.access(path.join(prodHtml, "preview")));
+      assert.equal(
+        await fs.readFile(path.join(prodHtml, "wordpress-old", "marker.txt"), "utf8"),
+        "preserve-wordpress-old"
+      );
+    } finally {
+      await fs.rm(tmpRoot, { recursive: true, force: true });
     }
   });
 });

@@ -1,21 +1,25 @@
-name: Publish Static Website to Isolated Staging
+name: Publish Static Website to Hostinger
 
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       deploy_target:
-        description: "Build only or stage to isolated preview directory (never live WordPress public_html)"
+        description: "Deployment target: build-only (default), production (public_html), or stage-preview (isolated staging)"
         type: choice
         default: "build-only"
         options:
           - build-only
+          - production
           - stage-preview
   repository_dispatch:
     types: [cms_publish]
 
-# Never allow concurrent builds or staging syncs to overlap
+# Never allow concurrent builds or deployments on the same branch to overlap
 concurrency:
-  group: staging-static-publish
+  group: static-site-publish-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:
@@ -25,8 +29,12 @@ jobs:
   build-and-validate:
     name: Build & Validate Static Export
     runs-on: ubuntu-latest
-    # Auto-dispatch from CMS stays disabled by default until repository variable ENABLE_AUTO_PUBLISH == 'true'
-    if: github.event_name == 'workflow_dispatch' || vars.ENABLE_AUTO_PUBLISH == 'true'
+    # Always run on push to main and manual workflow_dispatch;
+    # repository_dispatch (CMS auto-publish) stays gated behind ENABLE_AUTO_PUBLISH == 'true'.
+    if: >-
+      github.event_name == 'push' ||
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'repository_dispatch' && vars.ENABLE_AUTO_PUBLISH == 'true')
     outputs:
       build_sha: ${{ github.sha }}
 
@@ -68,15 +76,33 @@ jobs:
 
       - name: Verify exported output artifacts
         run: |
-          test -f out/index.html
-          test -f out/404.html
-          test -f out/sitemap.xml
-          test -f out/robots.txt
-          test -f out/.htaccess
-          test -f build-manifest.json
+          test -s out/index.html
+          test -s out/404.html
+          test -s out/sitemap.xml
+          test -s out/robots.txt
+          test -s out/.htaccess
+          test -s out/services.html
+          test -s out/blog.html
+          test -s out/about.html
+          test -s out/contact.html
+          test -d out/_next
+          test -d out/services
+          test -d out/blog
+          test -s build-manifest.json
+          test -s build-report.json
           INDEX_BYTES=$(wc -c < out/index.html)
           if [ "${INDEX_BYTES}" -lt 5000 ]; then
             echo "::error::Exported out/index.html is unexpectedly small (${INDEX_BYTES} bytes)."
+            exit 1
+          fi
+          SERVICE_COUNT=$(find out/services -maxdepth 1 -type f -name '*.html' | wc -l)
+          if [ "${SERVICE_COUNT}" -lt 11 ]; then
+            echo "::error::Expected at least 11 exported service HTML pages in out/services, found ${SERVICE_COUNT}."
+            exit 1
+          fi
+          BLOG_COUNT=$(find out/blog -maxdepth 1 -type f -name '*.html' | wc -l)
+          if [ "${BLOG_COUNT}" -lt 1 ]; then
+            echo "::error::Expected at least 1 exported blog post HTML page in out/blog, found ${BLOG_COUNT}."
             exit 1
           fi
 
@@ -88,16 +114,330 @@ jobs:
           include-hidden-files: true
           retention-days: 7
 
+  deploy-production:
+    name: Deploy Static Export to Hostinger Production
+    needs: build-and-validate
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy_target == 'production'))
+    runs-on: ubuntu-latest
+    concurrency:
+      group: hostinger-production-public-html
+      cancel-in-progress: false
+
+    steps:
+      - name: Check out production deployment guard (fail closed)
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            package.json
+            package-lock.json
+            scripts/deploy-production-guard.ts
+          sparse-checkout-cone-mode: false
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Validate production destination path (fail closed)
+        id: prod_guard
+        run: |
+          npm ci --ignore-scripts
+          PROD_JSON=$(HOSTINGER_PRODUCTION_TARGET="/home/u787851678/domains/talentwavedigital.com/public_html" npx tsx scripts/deploy-production-guard.ts)
+          PROD_TARGET_ABS=$(node -e "const d = JSON.parse(process.argv[1]); console.log(d.productionTargetAbs)" "${PROD_JSON}")
+          EXPECTED_HOME=$(node -e "const d = JSON.parse(process.argv[1]); console.log(d.expectedHome)" "${PROD_JSON}")
+          EXPECTED_DOMAIN_DIR=$(node -e "const d = JSON.parse(process.argv[1]); console.log(d.expectedDomainDir)" "${PROD_JSON}")
+          STAGING_DIR_ABS=$(node -e "const d = JSON.parse(process.argv[1]); console.log(d.stagingDirAbs)" "${PROD_JSON}")
+          PINNED_FINGERPRINT=$(node -e "const d = JSON.parse(process.argv[1]); console.log(d.pinnedHostFingerprint)" "${PROD_JSON}")
+          echo "prod_target_abs=${PROD_TARGET_ABS}" >> "${GITHUB_OUTPUT}"
+          echo "expected_home=${EXPECTED_HOME}" >> "${GITHUB_OUTPUT}"
+          echo "expected_domain_dir=${EXPECTED_DOMAIN_DIR}" >> "${GITHUB_OUTPUT}"
+          echo "staging_dir_abs=${STAGING_DIR_ABS}" >> "${GITHUB_OUTPUT}"
+          echo "pinned_fingerprint=${PINNED_FINGERPRINT}" >> "${GITHUB_OUTPUT}"
+
+      - name: Download validated static export artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: talentwave-static-out
+          path: dist-out/
+
+      - name: Validate downloaded artifact before SSH upload
+        run: |
+          test -s dist-out/index.html
+          test -s dist-out/404.html
+          test -s dist-out/sitemap.xml
+          test -s dist-out/robots.txt
+          test -s dist-out/.htaccess
+          test -s dist-out/about.html
+          test -s dist-out/contact.html
+          test -s dist-out/services.html
+          test -s dist-out/blog.html
+          test -s dist-out/privacy-policy.html
+          test -s dist-out/terms.html
+          test -d dist-out/_next
+          test -n "$(ls -A dist-out/_next)"
+          SERVICE_COUNT=$(find dist-out/services -maxdepth 1 -type f -name '*.html' | wc -l)
+          if [ "${SERVICE_COUNT}" -lt 11 ]; then
+            echo "::error::Downloaded artifact missing expected service HTML files (${SERVICE_COUNT} found)."
+            exit 1
+          fi
+          BLOG_COUNT=$(find dist-out/blog -maxdepth 1 -type f -name '*.html' | wc -l)
+          if [ "${BLOG_COUNT}" -lt 1 ]; then
+            echo "::error::Downloaded artifact missing exported blog HTML files (${BLOG_COUNT} found)."
+            exit 1
+          fi
+          npx tsx -e '
+            import fs from "node:fs";
+            import { assertNoProtectedCollisionInArtifact } from "./scripts/deploy-production-guard.ts";
+            assertNoProtectedCollisionInArtifact(fs.readdirSync("dist-out"));
+          '
+
+      - name: Configure SSH transport & verify pinned Hostinger host key
+        env:
+          HOSTINGER_SSH_HOST: ${{ secrets.HOSTINGER_SSH_HOST }}
+          HOSTINGER_SSH_USER: ${{ secrets.HOSTINGER_SSH_USER }}
+          HOSTINGER_SSH_PORT: ${{ secrets.HOSTINGER_SSH_PORT }}
+          HOSTINGER_SSH_KEY: ${{ secrets.HOSTINGER_SSH_KEY }}
+          PINNED_FINGERPRINT: ${{ steps.prod_guard.outputs.pinned_fingerprint }}
+        run: |
+          if [ -z "${HOSTINGER_SSH_HOST}" ] || [ -z "${HOSTINGER_SSH_USER}" ] || [ -z "${HOSTINGER_SSH_PORT}" ] || [ -z "${HOSTINGER_SSH_KEY}" ]; then
+            echo "::error::Missing required Hostinger SSH secrets (HOSTINGER_SSH_HOST, HOSTINGER_SSH_USER, HOSTINGER_SSH_PORT, HOSTINGER_SSH_KEY)."
+            exit 1
+          fi
+          if ! [[ "${HOSTINGER_SSH_PORT}" =~ ^[0-9]+$ ]]; then
+            echo "::error::HOSTINGER_SSH_PORT must be a valid numeric port."
+            exit 1
+          fi
+          if ! [[ "${HOSTINGER_SSH_USER}" =~ ^[a-zA-Z0-9._-]+$ ]]; then
+            echo "::error::HOSTINGER_SSH_USER contains invalid characters."
+            exit 1
+          fi
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "${HOSTINGER_SSH_KEY}" > ~/.ssh/hostinger_deploy_key
+          chmod 600 ~/.ssh/hostinger_deploy_key
+
+          SCANNED_KEYS=$(mktemp)
+          ssh-keyscan -T 15 -p "${HOSTINGER_SSH_PORT}" "${HOSTINGER_SSH_HOST}" 2>/dev/null > "${SCANNED_KEYS}" || true
+          if [ ! -s "${SCANNED_KEYS}" ]; then
+            rm -f "${SCANNED_KEYS}"
+            echo "::error::Unable to fetch Hostinger SSH host key from ${HOSTINGER_SSH_HOST}:${HOSTINGER_SSH_PORT}."
+            exit 1
+          fi
+
+          : > ~/.ssh/known_hosts
+          MATCHED=0
+          while IFS= read -r key_line; do
+            [ -z "${key_line}" ] && continue
+            case "${key_line}" in \#*) continue ;; esac
+            KEY_TMP=$(mktemp)
+            printf '%s\n' "${key_line}" > "${KEY_TMP}"
+            FP=$(ssh-keygen -lf "${KEY_TMP}" -E sha256 2>/dev/null | awk '{print $2}' || true)
+            rm -f "${KEY_TMP}"
+            if [ "${FP}" = "${PINNED_FINGERPRINT}" ]; then
+              printf '%s\n' "${key_line}" >> ~/.ssh/known_hosts
+              MATCHED=1
+            fi
+          done < "${SCANNED_KEYS}"
+          rm -f "${SCANNED_KEYS}"
+
+          if [ "${MATCHED}" -ne 1 ]; then
+            rm -f ~/.ssh/known_hosts
+            echo "::error::SSH host key fingerprint verification failed! Expected pinned ${PINNED_FINGERPRINT}. Aborting fail-closed."
+            exit 1
+          fi
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Verify SSH auth, remote production target & protected directories (fail closed)
+        env:
+          HOSTINGER_SSH_HOST: ${{ secrets.HOSTINGER_SSH_HOST }}
+          HOSTINGER_SSH_USER: ${{ secrets.HOSTINGER_SSH_USER }}
+          HOSTINGER_SSH_PORT: ${{ secrets.HOSTINGER_SSH_PORT }}
+          PROD_TARGET_ABS: ${{ steps.prod_guard.outputs.prod_target_abs }}
+          EXPECTED_HOME: ${{ steps.prod_guard.outputs.expected_home }}
+          EXPECTED_DOMAIN_DIR: ${{ steps.prod_guard.outputs.expected_domain_dir }}
+          STAGING_DIR_ABS: ${{ steps.prod_guard.outputs.staging_dir_abs }}
+        run: |
+          ssh -i ~/.ssh/hostinger_deploy_key -p "${HOSTINGER_SSH_PORT}" \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile=~/.ssh/known_hosts \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            "${HOSTINGER_SSH_USER}@${HOSTINGER_SSH_HOST}" \
+            bash -s -- "${HOSTINGER_SSH_USER}" "${EXPECTED_HOME}" "${EXPECTED_DOMAIN_DIR}" "${PROD_TARGET_ABS}" "${STAGING_DIR_ABS}" <<'EOF' > protected-precheck.txt
+            set -euo pipefail
+            EXPECTED_USER="$1"
+            EXPECTED_HOME="$2"
+            EXPECTED_DOMAIN_DIR="$3"
+            EXPECTED_PROD="$4"
+            STAGING_DIR="$5"
+
+            CURRENT_USER=$(whoami)
+            if [ "${CURRENT_USER}" != "${EXPECTED_USER}" ]; then
+              echo "SSH authenticated user mismatch: expected ${EXPECTED_USER}, got ${CURRENT_USER}." >&2
+              exit 1
+            fi
+
+            RESOLVED_HOME=$(realpath -m "${HOME}")
+            if [ "${RESOLVED_HOME}" != "${EXPECTED_HOME}" ]; then
+              echo "Unexpected remote HOME path: ${RESOLVED_HOME}." >&2
+              exit 1
+            fi
+
+            if [ ! -d "${EXPECTED_DOMAIN_DIR}" ]; then
+              echo "Expected domain directory missing: ${EXPECTED_DOMAIN_DIR}." >&2
+              exit 1
+            fi
+
+            if [ ! -d "${EXPECTED_PROD}" ] || [ -L "${EXPECTED_PROD}" ] || [ ! -w "${EXPECTED_PROD}" ]; then
+              echo "Expected production directory must be a real writable directory: ${EXPECTED_PROD}." >&2
+              exit 1
+            fi
+
+            RESOLVED_PROD=$(realpath "${EXPECTED_PROD}")
+            if [ "${RESOLVED_PROD}" != "${EXPECTED_PROD}" ]; then
+              echo "Resolved production path mismatch: expected ${EXPECTED_PROD}, got ${RESOLVED_PROD}." >&2
+              exit 1
+            fi
+
+            if [ "${RESOLVED_PROD}" = "/" ] || [ "${RESOLVED_PROD}" = "${RESOLVED_HOME}" ] || [ "${RESOLVED_PROD}" = "${EXPECTED_DOMAIN_DIR}" ] || [ "${RESOLVED_PROD}" = "${STAGING_DIR}" ]; then
+              echo "Refusing unsafe resolved production target: ${RESOLVED_PROD}." >&2
+              exit 1
+            fi
+
+            case "${RESOLVED_PROD}" in
+              *cms*|*payload*|*staging*)
+                echo "Refusing CMS or staging path as production target: ${RESOLVED_PROD}." >&2
+                exit 1
+                ;;
+            esac
+
+            if [ -e "${RESOLVED_PROD}/payload.config.ts" ] || [ -e "${RESOLVED_PROD}/payload.config.mjs" ] || [ -d "${RESOLVED_PROD}/src/collections" ]; then
+              echo "CMS application files detected inside target directory; aborting fail-closed." >&2
+              exit 1
+            fi
+
+            if [ -z "$(ls -A "${RESOLVED_PROD}")" ]; then
+              echo "Production target directory is unexpectedly empty; aborting fail-closed." >&2
+              exit 1
+            fi
+
+            if [ ! -d "${RESOLVED_PROD}/wordpress-old" ] && [ ! -d "${RESOLVED_PROD}/preview" ] && [ ! -f "${RESOLVED_PROD}/index.html" ] && [ ! -f "${RESOLVED_PROD}/index.php" ] && [ ! -f "${RESOLVED_PROD}/.htaccess" ]; then
+              echo "Production target lacks expected website or protected directory markers; aborting fail-closed." >&2
+              exit 1
+            fi
+
+            for protected_dir in preview wordpress-old .private .tmb; do
+              if [ -d "${RESOLVED_PROD}/${protected_dir}" ]; then
+                printf 'present:%s\n' "${protected_dir}"
+              else
+                printf 'absent:%s\n' "${protected_dir}"
+              fi
+            done
+          EOF
+          cat protected-precheck.txt
+
+      - name: Sync static export to Hostinger production (non-destructive, excluding protected directories)
+        env:
+          HOSTINGER_SSH_HOST: ${{ secrets.HOSTINGER_SSH_HOST }}
+          HOSTINGER_SSH_USER: ${{ secrets.HOSTINGER_SSH_USER }}
+          HOSTINGER_SSH_PORT: ${{ secrets.HOSTINGER_SSH_PORT }}
+          PROD_TARGET_ABS: ${{ steps.prod_guard.outputs.prod_target_abs }}
+        run: |
+          rsync -az --itemize-changes \
+            --exclude='/preview/' \
+            --exclude='/wordpress-old/' \
+            --exclude='/.private/' \
+            --exclude='/.tmb/' \
+            -e "ssh -i ~/.ssh/hostinger_deploy_key -p ${HOSTINGER_SSH_PORT} -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/known_hosts -o IdentitiesOnly=yes -o BatchMode=yes" \
+            dist-out/ "${HOSTINGER_SSH_USER}@${HOSTINGER_SSH_HOST}:${PROD_TARGET_ABS}/"
+
+      - name: Verify deployed production files and protected directories
+        env:
+          HOSTINGER_SSH_HOST: ${{ secrets.HOSTINGER_SSH_HOST }}
+          HOSTINGER_SSH_USER: ${{ secrets.HOSTINGER_SSH_USER }}
+          HOSTINGER_SSH_PORT: ${{ secrets.HOSTINGER_SSH_PORT }}
+          PROD_TARGET_ABS: ${{ steps.prod_guard.outputs.prod_target_abs }}
+        run: |
+          EXPECTED_SERVICES=$(find dist-out/services -maxdepth 1 -type f -name '*.html' -exec basename {} \; | sort | paste -sd, -)
+          EXPECTED_BLOGS=$(find dist-out/blog -maxdepth 1 -type f -name '*.html' -exec basename {} \; | sort | paste -sd, -)
+          PRESENT_PROTECTED=$(awk -F: '$1=="present"{print $2}' protected-precheck.txt | paste -sd, -)
+
+          ssh -i ~/.ssh/hostinger_deploy_key -p "${HOSTINGER_SSH_PORT}" \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile=~/.ssh/known_hosts \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            "${HOSTINGER_SSH_USER}@${HOSTINGER_SSH_HOST}" \
+            bash -s -- "${PROD_TARGET_ABS}" "${EXPECTED_SERVICES}" "${EXPECTED_BLOGS}" "${PRESENT_PROTECTED}" <<'EOF'
+            set -euo pipefail
+            PROD_DIR="$1"
+            EXPECTED_SERVICES="$2"
+            EXPECTED_BLOGS="$3"
+            PRESENT_PROTECTED="$4"
+
+            for required_file in index.html 404.html sitemap.xml robots.txt .htaccess about.html contact.html services.html blog.html privacy-policy.html terms.html; do
+              if [ ! -s "${PROD_DIR}/${required_file}" ]; then
+                echo "Missing or empty deployed production file: ${required_file}" >&2
+                exit 1
+              fi
+            done
+
+            if [ ! -d "${PROD_DIR}/_next" ] || [ -z "$(ls -A "${PROD_DIR}/_next")" ]; then
+              echo "Missing or empty deployed _next directory." >&2
+              exit 1
+            fi
+
+            if [ ! -d "${PROD_DIR}/cms-media" ]; then
+              echo "Missing deployed cms-media directory." >&2
+              exit 1
+            fi
+
+            IFS=',' read -r -a service_files <<< "${EXPECTED_SERVICES}"
+            for svc in "${service_files[@]}"; do
+              [ -z "${svc}" ] && continue
+              if [ ! -s "${PROD_DIR}/services/${svc}" ]; then
+                echo "Missing or empty deployed service export: services/${svc}" >&2
+                exit 1
+              fi
+            done
+
+            IFS=',' read -r -a blog_files <<< "${EXPECTED_BLOGS}"
+            for post in "${blog_files[@]}"; do
+              [ -z "${post}" ] && continue
+              if [ ! -s "${PROD_DIR}/blog/${post}" ]; then
+                echo "Missing or empty deployed blog export: blog/${post}" >&2
+                exit 1
+              fi
+            done
+
+            if [ -n "${PRESENT_PROTECTED}" ]; then
+              IFS=',' read -r -a protected_list <<< "${PRESENT_PROTECTED}"
+              for pdir in "${protected_list[@]}"; do
+                [ -z "${pdir}" ] && continue
+                if [ ! -d "${PROD_DIR}/${pdir}" ]; then
+                  echo "Protected directory missing after deployment: ${pdir}" >&2
+                  exit 1
+                fi
+              done
+            fi
+          EOF
+
+      - name: Clean up temporary SSH credentials
+        if: always()
+        run: rm -f ~/.ssh/hostinger_deploy_key ~/.ssh/known_hosts
+
   deploy-isolated-staging:
     name: Stage Preview to Isolated Directory
     needs: build-and-validate
     runs-on: ubuntu-latest
     environment: staging-preview
     # Staging deployment remains disabled by default until explicitly enabled;
-    # live WordPress public_html cutover is excluded from this workflow.
+    # never runs on pushes to main so staging and production deployments stay strictly separated.
     if: >-
       vars.ENABLE_HOSTINGER_DEPLOY == 'true' &&
-      (github.event_name != 'workflow_dispatch' || inputs.deploy_target == 'stage-preview')
+      ((github.event_name == 'workflow_dispatch' && inputs.deploy_target == 'stage-preview') || github.event_name == 'repository_dispatch')
 
     steps:
       - name: Check out guard script & validate isolated staging path (fail closed)
@@ -199,7 +539,7 @@ jobs:
             mkdir -p "\${HOME}/${RELEASES_DIR}" "\${HOME}/${CURRENT_DIR}" "\${HOME}/${ROLLBACK_DIR}" "\${HOME}/${RUN_REL_DIR}"
           EOF
 
-      - name: Upload static export to immutable staging release (no --delete)
+      - name: Upload static export to immutable staging release (no delete flag)
         env:
           HOSTINGER_SSH_HOST: ${{ secrets.HOSTINGER_SSH_HOST }}
           HOSTINGER_SSH_USER: ${{ secrets.HOSTINGER_SSH_USER }}
@@ -234,7 +574,7 @@ jobs:
             fi
           EOF
 
-      - name: Snapshot staging-only rollback & promote to staging current (no --delete)
+      - name: Snapshot staging-only rollback & promote to staging current (no delete flag)
         env:
           HOSTINGER_SSH_HOST: ${{ secrets.HOSTINGER_SSH_HOST }}
           HOSTINGER_SSH_USER: ${{ secrets.HOSTINGER_SSH_USER }}
@@ -257,4 +597,4 @@ jobs:
 
       - name: Clean up temporary SSH key
         if: always()
-        run: rm -f ~/.ssh/hostinger_deploy_key
+        run: rm -f ~/.ssh/hostinger_deploy_key ~/.ssh/known_hosts
