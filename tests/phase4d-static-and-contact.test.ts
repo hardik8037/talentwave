@@ -62,6 +62,11 @@ describe("Talentwave Digital — Phase 4D Static Export, Contact Integration & B
     assert.ok(htaccess.includes("must-revalidate"));
     assert.ok(htaccess.includes("immutable"));
     assert.ok(htaccess.includes("%{DOCUMENT_ROOT}/$1.html -f"));
+    assert.match(
+      htaccess,
+      /RewriteCond %\{REQUEST_FILENAME\} !-f\s*\n\s*RewriteCond %\{DOCUMENT_ROOT\}\/\$1\.html -f\s*\n\s*RewriteRule \^\(\.\+\?\)\/\?\$ \$1\.html \[L\]/
+    );
+    assert.equal(htaccess.includes("RewriteCond %{REQUEST_FILENAME} !-d"), false);
   });
 
   test("4. Public inquiry endpoint resolver and ContactFormSection mappers align with Payload /api/inquiries", () => {
