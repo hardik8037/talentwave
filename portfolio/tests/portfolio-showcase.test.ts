@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { describe, test } from "node:test";
 import { FALLBACK_PORTFOLIO_PROJECTS } from "../src/data/portfolio-meta";
 import {
@@ -238,6 +240,61 @@ describe("Standalone Portfolio Data, Filtering, CMS Mapping & WhatsApp Brief Bui
         config,
         fetchFn: async () => new Response("error", { status: 500 }),
       })
+    );
+  });
+
+  test("portfolio layout CSS and card containers avoid bottom clipping across cards and sections", () => {
+    const globalsCss = fs.readFileSync(
+      path.resolve("src/app/globals.css"),
+      "utf8"
+    );
+    const gridSection = fs.readFileSync(
+      path.resolve("src/components/portfolio-grid-section.tsx"),
+      "utf8"
+    );
+    const servicesSection = fs.readFileSync(
+      path.resolve("src/components/core-services-section.tsx"),
+      "utf8"
+    );
+    const analyticsSection = fs.readFileSync(
+      path.resolve("src/components/portfolio-analytics.tsx"),
+      "utf8"
+    );
+    const contactSection = fs.readFileSync(
+      path.resolve("src/components/contact-brief-section.tsx"),
+      "utf8"
+    );
+    const footer = fs.readFileSync(
+      path.resolve("src/components/portfolio-footer.tsx"),
+      "utf8"
+    );
+
+    assert.match(globalsCss, /\.flip-card-inner\s*\{[\s\S]*display:\s*grid;/);
+    assert.match(globalsCss, /\.flip-card-front,\s*\n\.flip-card-back\s*\{[\s\S]*grid-area:\s*1 \/ 1;/);
+    assert.equal(/\.flip-card-front,\s*\n\.flip-card-back\s*\{[\s\S]*?overflow:\s*hidden/.test(globalsCss), false);
+    assert.match(servicesSection, /flip-card-perspective min-h-\[365px\] sm:min-h-\[385px\] h-full/);
+    assert.equal(servicesSection.includes("flip-card-perspective h-[365px]"), false);
+
+    assert.equal(
+      /<TiltCard3D\b[^>]*?overflow-hidden/.test(gridSection),
+      false
+    );
+    assert.equal(
+      /<TiltCard3D\b[^>]*?overflow-hidden/.test(servicesSection),
+      false
+    );
+
+    for (const src of [gridSection, servicesSection, analyticsSection, contactSection, footer]) {
+      assert.match(src, /overflow-x-clip/);
+    }
+
+    assert.match(
+      globalsCss,
+      /@utility liquid-glass-3d\s*\{[\s\S]*?border-bottom-color:\s*rgba\(255,\s*255,\s*255,/
+    );
+    assert.equal(
+      globalsCss.includes("border-bottom: 2px solid rgba(0, 0, 0, 0.85)"),
+      false
     );
   });
 });

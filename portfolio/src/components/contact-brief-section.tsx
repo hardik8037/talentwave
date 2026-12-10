@@ -55,7 +55,7 @@ function ContactBriefSectionComponent({ onNotify }: ContactBriefSectionProps) {
   return (
     <section
       id="contact"
-      className="portfolio-section-opt relative z-20 w-full bg-[#08090B] py-16 sm:py-20 lg:py-24 overflow-hidden"
+      className="portfolio-section-opt relative z-20 w-full bg-[#08090B] py-16 sm:py-20 lg:py-24 overflow-x-clip"
     >
       {/* Subtle Ambient Bottom Cyan Glow matching ProjectCta on main site */}
       <div
@@ -223,7 +223,7 @@ function ContactBriefSectionComponent({ onNotify }: ContactBriefSectionProps) {
 
           {/* Right: Optimized Quick WhatsApp Brief Builder */}
           <ScrollReveal delay={140} className="lg:col-span-7">
-            <div className="liquid-glass-3d rounded-3xl p-6 sm:p-8 overflow-hidden">
+            <div className="liquid-glass-3d rounded-3xl p-6 sm:p-8">
               <div
                 className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent pointer-events-none"
                 aria-hidden="true"

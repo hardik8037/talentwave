@@ -59,10 +59,10 @@ function PortfolioHeroComponent({
   return (
     <section
       id="top"
-      className="relative min-h-[100dvh] w-full flex flex-col justify-between overflow-hidden bg-[#08090B]"
+      className="relative min-h-[100dvh] w-full flex flex-col justify-between overflow-x-clip bg-[#08090B]"
     >
       {/* Subtle Ambient Obsidian + Cyan + Deep Violet Glow (zero CSS blur filter cost) */}
-      <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+      <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
         <div
           className="absolute -top-24 right-0 h-[620px] w-[780px]"
           style={{

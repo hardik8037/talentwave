@@ -41,8 +41,8 @@ function getSharedObserver(): IntersectionObserver | null {
         }
       },
       {
-        threshold: 0.06,
-        rootMargin: "0px 0px -30px 0px",
+        threshold: 0.01,
+        rootMargin: "0px 0px 0px 0px",
       }
     );
   }

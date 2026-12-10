@@ -84,7 +84,7 @@ function CoreServicesSectionComponent({
       {/* 03 / CORE CAPABILITIES */}
       <section
         id="services"
-        className="portfolio-section-opt relative z-20 w-full bg-[#08090B] py-16 sm:py-20 lg:py-24 overflow-hidden"
+        className="portfolio-section-opt relative z-20 w-full bg-[#08090B] py-16 sm:py-20 lg:py-24 overflow-x-clip"
       >
         <div className="container-fluid relative z-10">
           <ScrollReveal>
@@ -126,7 +126,7 @@ function CoreServicesSectionComponent({
               const extraBrandsCount = Math.max(0, serviceClients.length - 3);
 
               return (
-                <ScrollReveal key={svc.name} delay={idx * 55}>
+                <ScrollReveal key={svc.name} delay={idx * 55} className="h-full">
                   <div
                     role="button"
                     tabIndex={0}
@@ -138,7 +138,7 @@ function CoreServicesSectionComponent({
                       }
                     }}
                     aria-label={`${svc.name}: ${count} active brands. Hover for client list or activate to filter portfolio.`}
-                    className="flip-card-perspective h-[365px] sm:h-[385px] w-full cursor-pointer select-none rounded-3xl focus-visible:outline-2 focus-visible:outline-cyan focus-visible:outline-offset-4"
+                    className="flip-card-perspective min-h-[365px] sm:min-h-[385px] h-full w-full cursor-pointer select-none rounded-3xl focus-visible:outline-2 focus-visible:outline-cyan focus-visible:outline-offset-4"
                   >
                     <div className="flip-card-inner rounded-3xl">
                       {/* FRONT FACE (Main-site 3D Liquid Glass Card Architecture) */}
@@ -154,16 +154,16 @@ function CoreServicesSectionComponent({
                         />
 
                         <div className="space-y-3.5">
-                          <div className="flex items-center justify-between pb-3 border-b border-white/[0.08]">
+                          <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/[0.08]">
                             <span
                               className={cn(
-                                "font-mono text-2xl sm:text-3xl font-bold",
+                                "font-mono text-2xl sm:text-3xl font-bold shrink-0",
                                 svc.isAiCreative ? "text-gold" : "text-cyan"
                               )}
                             >
                               {numLabel}
                             </span>
-                            <span className="font-mono text-[10px] sm:text-xs uppercase tracking-wider text-secondary-text font-medium">
+                            <span className="font-mono text-[10px] sm:text-xs uppercase tracking-wider text-secondary-text font-medium text-right">
                               {tagline}
                             </span>
                           </div>
@@ -322,7 +322,7 @@ function CoreServicesSectionComponent({
       {/* 04 / GROWTH TRACKS */}
       <section
         id="tracks"
-        className="portfolio-section-opt relative z-20 w-full bg-[#08090B] py-16 sm:py-20 lg:py-24 overflow-hidden"
+        className="portfolio-section-opt relative z-20 w-full bg-[#08090B] py-16 sm:py-20 lg:py-24 overflow-x-clip"
       >
         <div className="container-fluid relative z-10">
           <ScrollReveal>
@@ -360,11 +360,11 @@ function CoreServicesSectionComponent({
               const count = trackCounts[track.id] ?? trackProjects.length;
               const numLabel = `0${idx + 1}`;
               return (
-                <ScrollReveal key={track.id} delay={idx * 75}>
+                <ScrollReveal key={track.id} delay={idx * 75} className="h-full">
                   <TiltCard3D
                     isGold={Boolean(track.isGold)}
                     maxTilt={5}
-                    className="flex h-full flex-col justify-between rounded-3xl p-6 sm:p-7 space-y-5 overflow-hidden"
+                    className="flex h-full flex-col justify-between rounded-3xl p-6 sm:p-7 space-y-5"
                   >
                     <div
                       className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/20 to-transparent pointer-events-none"

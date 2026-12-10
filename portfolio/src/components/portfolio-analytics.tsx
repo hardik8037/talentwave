@@ -330,7 +330,7 @@ function PortfolioAnalyticsComponent({
     <section
       ref={sectionRef}
       id="analytics"
-      className="portfolio-section-opt relative z-20 w-full bg-[#08090B] py-16 sm:py-20 lg:py-24 overflow-hidden"
+      className="portfolio-section-opt relative z-20 w-full bg-[#08090B] py-16 sm:py-20 lg:py-24 overflow-x-clip"
     >
       <div className="container-fluid relative z-10">
         <ScrollReveal>
@@ -364,8 +364,8 @@ function PortfolioAnalyticsComponent({
 
         <div className="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* Chart 1: Doughnut */}
-          <ScrollReveal delay={60} className="lg:col-span-4">
-            <div className="liquid-glass-3d h-full rounded-3xl p-6 sm:p-7 flex flex-col justify-between overflow-hidden">
+          <ScrollReveal delay={60} className="h-full lg:col-span-4">
+            <div className="liquid-glass-3d h-full rounded-3xl p-6 sm:p-7 flex flex-col justify-between">
               <div
                 className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent pointer-events-none"
                 aria-hidden="true"
@@ -401,8 +401,8 @@ function PortfolioAnalyticsComponent({
           </ScrollReveal>
 
           {/* Chart 2: Bar / Polar Toggle */}
-          <ScrollReveal delay={140} className="lg:col-span-5">
-            <div className="liquid-glass-3d h-full rounded-3xl p-6 sm:p-7 flex flex-col justify-between overflow-hidden">
+          <ScrollReveal delay={140} className="h-full lg:col-span-5">
+            <div className="liquid-glass-3d h-full rounded-3xl p-6 sm:p-7 flex flex-col justify-between">
               <div
                 className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent pointer-events-none"
                 aria-hidden="true"
@@ -450,7 +450,7 @@ function PortfolioAnalyticsComponent({
                   Active Clients per Service
                 </h3>
               </div>
-              <div className="relative mt-5 h-80 w-full">
+              <div className="relative mt-5 h-[340px] sm:h-[360px] w-full">
                 <canvas
                   ref={serviceCanvasRef}
                   aria-label="Active Clients per Service chart"
@@ -463,8 +463,8 @@ function PortfolioAnalyticsComponent({
           </ScrollReveal>
 
           {/* Chart 3: Engagement Depth */}
-          <ScrollReveal delay={220} className="lg:col-span-3">
-            <div className="liquid-glass-3d portfolio-card-gold flex h-full flex-col justify-between rounded-3xl p-6 sm:p-7 overflow-hidden">
+          <ScrollReveal delay={220} className="h-full lg:col-span-3">
+            <div className="liquid-glass-3d portfolio-card-gold flex h-full flex-col justify-between rounded-3xl p-6 sm:p-7">
               <div
                 className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-amber-400/35 to-transparent pointer-events-none"
                 aria-hidden="true"

@@ -94,7 +94,7 @@ export function PortfolioGridSection({
   return (
     <section
       id="portfolio"
-      className="portfolio-section-opt relative z-20 w-full bg-[#08090B] py-16 sm:py-20 lg:py-24 overflow-hidden"
+      className="portfolio-section-opt relative z-20 w-full bg-[#08090B] py-16 sm:py-20 lg:py-24 overflow-x-clip"
     >
       <div className="container-fluid relative z-10">
         <ScrollReveal>
@@ -156,7 +156,7 @@ export function PortfolioGridSection({
           </div>
 
           {/* 3D Liquid Glass Filter Dock */}
-          <div className="mt-10 rounded-3xl liquid-glass-3d p-4 sm:p-5 lg:p-6 space-y-4 sm:space-y-5 overflow-hidden">
+          <div className="mt-10 rounded-3xl liquid-glass-3d p-4 sm:p-5 lg:p-6 space-y-4 sm:space-y-5">
             <div
               className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/20 to-transparent pointer-events-none"
               aria-hidden="true"
@@ -285,7 +285,7 @@ export function PortfolioGridSection({
                   data-brand-slug={project.slug}
                   isGold={isGold}
                   maxTilt={5.5}
-                  className="flex flex-col overflow-hidden rounded-3xl p-3.5 sm:p-4"
+                  className="flex flex-col rounded-3xl p-3.5 sm:p-4"
                 >
                   <div
                     className="absolute inset-x-0 top-0 z-10 h-px bg-gradient-to-r from-transparent via-white/20 to-transparent pointer-events-none"

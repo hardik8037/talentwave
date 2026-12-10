@@ -20,7 +20,7 @@ const PORTFOLIO_ANCHORS = [
 
 export function PortfolioFooter() {
   return (
-    <footer className="w-full bg-[#08090B] border-t border-white/[0.08] pt-16 pb-12 overflow-hidden">
+    <footer className="w-full bg-[#08090B] border-t border-white/[0.08] pt-16 pb-12 overflow-x-clip">
       <div className="container-fluid">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 lg:gap-12 pb-12 border-b border-white/[0.08]">
           {/* Col 1: Brand & Verified Contact + Socials */}
