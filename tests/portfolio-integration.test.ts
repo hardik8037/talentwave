@@ -131,7 +131,7 @@ describe("Main Website Work Navigation & Standalone Portfolio Deployment Isolati
     );
   });
 
-  test("portfolio GitHub workflow is isolated from cms_publish, defaults to build-only, and pins SSH fingerprint", () => {
+  test("portfolio GitHub workflow is isolated from cms_publish, enforces PR validation-only, two-stage concurrency, and pins SSH fingerprint", () => {
     const workflow = fs.readFileSync(
       path.resolve(".github/workflows/publish-portfolio.yml"),
       "utf8"
@@ -139,13 +139,20 @@ describe("Main Website Work Navigation & Standalone Portfolio Deployment Isolati
 
     assert.match(workflow, /types:\s*\[portfolio_publish\]/);
     assert.equal(workflow.includes("cms_publish"), false);
+    assert.match(workflow, /pull_request:/);
     assert.match(workflow, /default:\s*"build-only"/);
+    assert.match(workflow, /group:\s*portfolio-build-\$\{\{\s*github\.ref\s*\}\}/);
+    assert.match(workflow, /cancel-in-progress:\s*true/);
+    assert.match(workflow, /group:\s*hostinger-portfolio-subdomain/);
+    assert.match(workflow, /cancel-in-progress:\s*false/);
     assert.match(workflow, /vars\.ENABLE_PORTFOLIO_DEPLOY == 'true'/);
+    assert.match(workflow, /vars\.ENABLE_AUTO_PUBLISH == 'true'/);
     assert.match(workflow, /github\.ref == 'refs\/heads\/main'/);
     assert.match(workflow, /scripts\/deploy-portfolio-guard\.ts/);
     assert.match(workflow, /rsync -az/);
     assert.equal(workflow.includes("--delete"), false);
     const deployPortfolioBlock = workflow.slice(workflow.indexOf("deploy-portfolio:"));
-    assert.equal(deployPortfolioBlock.includes("github.event_name == 'push'"), false);
+    assert.equal(deployPortfolioBlock.includes("pull_request"), false);
+    assert.match(deployPortfolioBlock, /github\.event_name == 'push'/);
   });
 });

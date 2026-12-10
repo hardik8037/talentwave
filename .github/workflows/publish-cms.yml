@@ -1,0 +1,104 @@
+name: Validate & Build Payload CMS
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "cms/**"
+      - ".github/workflows/publish-cms.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "cms/**"
+      - ".github/workflows/publish-cms.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-cms:
+    name: Validate & Build Payload CMS
+    runs-on: ubuntu-latest
+    concurrency:
+      group: cms-build-${{ github.ref }}
+      cancel-in-progress: true
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci_ephemeral_password_only
+          POSTGRES_DB: talentwave_payload
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+        ports:
+          - 5432:5432
+
+    env:
+      NODE_ENV: test
+      PAYLOAD_DATABASE_URL: postgresql://postgres:ci_ephemeral_password_only@127.0.0.1:5432/talentwave_payload
+      PAYLOAD_DB_PUSH: "false"
+      PAYLOAD_SECRET: ci-validation-secret-minimum-32-characters-long
+      NEXT_PUBLIC_CMS_URL: https://cms.talentwavedigital.com
+      NEXT_PUBLIC_SITE_URL: https://talentwavedigital.com
+      R2_ENABLED: "false"
+      GITHUB_DEPLOY_DISPATCH_ENABLED: "false"
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: cms/package-lock.json
+
+      - name: Install CMS dependencies
+        working-directory: cms
+        run: npm ci
+
+      - name: Verify TypeScript & ESLint
+        working-directory: cms
+        run: |
+          npm run typecheck
+          npm run lint
+
+      - name: Run Payload migrations & seed CI test owner against ephemeral Postgres
+        working-directory: cms
+        env:
+          OWNER_EMAIL: ci-owner@talentwavedigital.invalid
+          OWNER_PASSWORD: CiOwnerTestPassword#2026!
+          OWNER_NAME: CI Owner
+        run: |
+          npm run migrate
+          npm run provision:owner
+
+      - name: Run CMS security, schema, preview, portfolio, page builder, and webhook tests
+        working-directory: cms
+        run: |
+          npx tsx --test --test-concurrency=1 --test-force-exit \
+            tests/account-settings-and-nav.test.ts \
+            tests/cms-security-and-workflow.test.ts \
+            tests/phase3-schema-prep.test.ts \
+            tests/phase4d-inquiries-cors.test.ts \
+            tests/phase4e-r2-storage.test.ts \
+            tests/phase5-webhook-audit-and-deletion.test.ts \
+            tests/phase5-website-pages.test.ts \
+            tests/phase6-page-builder-aeo-navigation.test.ts \
+            tests/portfolio-projects.test.ts \
+            tests/preview-feature.test.ts
+
+      - name: Verify Next.js production build for CMS
+        working-directory: cms
+        env:
+          NODE_ENV: production
+          PAYLOAD_DB_PUSH: "false"
+        run: npm run build

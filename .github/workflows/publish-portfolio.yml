@@ -8,6 +8,15 @@ on:
       - "portfolio/**"
       - ".github/workflows/publish-portfolio.yml"
       - "scripts/deploy-portfolio-guard.ts"
+      - "tests/portfolio-integration.test.ts"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "portfolio/**"
+      - ".github/workflows/publish-portfolio.yml"
+      - "scripts/deploy-portfolio-guard.ts"
+      - "tests/portfolio-integration.test.ts"
   workflow_dispatch:
     inputs:
       deploy_target:
@@ -20,10 +29,6 @@ on:
   repository_dispatch:
     types: [portfolio_publish]
 
-concurrency:
-  group: portfolio-publish-${{ github.ref }}
-  cancel-in-progress: false
-
 permissions:
   contents: read
 
@@ -31,8 +36,13 @@ jobs:
   build-and-validate-portfolio:
     name: Build & Validate Standalone Portfolio
     runs-on: ubuntu-latest
+    # Cancel superseded queued/running builds on rapid pushes or CMS publishes so only latest state deploys.
+    concurrency:
+      group: portfolio-build-${{ github.ref }}
+      cancel-in-progress: true
     if: >-
       github.event_name == 'push' ||
+      github.event_name == 'pull_request' ||
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'repository_dispatch' && vars.ENABLE_AUTO_PUBLISH == 'true')
 
@@ -108,10 +118,12 @@ jobs:
       vars.ENABLE_PORTFOLIO_DEPLOY == 'true' &&
       github.ref == 'refs/heads/main' &&
       (
+        github.event_name == 'push' ||
         (github.event_name == 'workflow_dispatch' && inputs.deploy_target == 'deploy-portfolio') ||
         (github.event_name == 'repository_dispatch' && vars.ENABLE_AUTO_PUBLISH == 'true')
       )
     runs-on: ubuntu-latest
+    # Never cancel an active SSH/rsync upload mid-transfer; queue sequentially instead.
     concurrency:
       group: hostinger-portfolio-subdomain
       cancel-in-progress: false
@@ -320,6 +332,17 @@ jobs:
             test -d "${TARGET_DIR}/_next"
             test -n "$(ls -A "${TARGET_DIR}/_next")"
           EOF
+
+      - name: Verify live portfolio HTTPS endpoints
+        run: |
+          for route in "/" "/sitemap.xml" "/robots.txt"; do
+            code=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 15 "https://work.talentwavedigital.com${route}")
+            echo "GET https://work.talentwavedigital.com${route} -> HTTP ${code}"
+            if [ "${code}" != "200" ]; then
+              echo "::error::Expected HTTP 200 on https://work.talentwavedigital.com${route}, got HTTP ${code}."
+              exit 1
+            fi
+          done
 
       - name: Clean up temporary SSH key and known_hosts
         if: always()

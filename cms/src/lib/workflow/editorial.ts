@@ -51,7 +51,37 @@ export type EditorialStatus = (typeof EDITORIAL_STATUSES)[number];
  * and synchronization between `editorialStatus` and Payload's `_status` (`draft` | `published`).
  */
 export function createEditorialBeforeChangeHook(): CollectionBeforeChangeHook {
-  return async ({ data, originalDoc, operation, req }) => {
+  return async ({ collection, data, originalDoc, operation, req }) => {
+    if (operation === "update" && originalDoc?.id !== undefined) {
+      let liveRowPublished =
+        originalDoc.editorialStatus === "published" &&
+        originalDoc._status !== "draft";
+
+      if (!liveRowPublished && req.payload) {
+        try {
+          const liveDoc = (await req.payload.findByID({
+            collection: collection.slug,
+            id: originalDoc.id as string | number,
+            draft: false,
+            depth: 0,
+            overrideAccess: true,
+            req,
+          })) as { editorialStatus?: unknown; _status?: unknown } | null | undefined;
+          liveRowPublished =
+            liveDoc?.editorialStatus === "published" &&
+            liveDoc?._status !== "draft";
+        } catch {
+          // Keep originalDoc fallback if live lookup fails
+        }
+      }
+
+      if (req.context && typeof req.context === "object") {
+        (req.context as Record<string, unknown>)[
+          `__livePublishedBefore_${collection.slug}_${String(originalDoc.id)}`
+        ] = liveRowPublished;
+      }
+    }
+
     if (req.context?.skipWorkflowCheck === true) {
       return data;
     }

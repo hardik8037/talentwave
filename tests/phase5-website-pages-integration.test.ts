@@ -326,23 +326,29 @@ describe("Talentwave Digital — Phase 5 Website Pages Integration & Publishing 
     assert.equal(inquiry.sourcePage, "/contact");
   });
 
-  test("5. GitHub Actions publish workflow blocks push auto-deploy, enforces manual main production dispatch, isolated staging, host key pinning, and zero destructive rsync", async () => {
+  test("5. GitHub Actions publish workflow enforces path-aware auto-deploy on main, PR validation-only, two-stage concurrency, host key pinning, stale cleanup, and zero destructive rsync", async () => {
     const workflowPath = path.resolve(
       process.cwd(),
       ".github/workflows/publish-static-site.yml"
     );
     const yaml = await fs.readFile(workflowPath, "utf8");
     assert.ok(/^\s*push:\s*\n\s*branches:\s*\n\s*-\s*main\b/m.test(yaml));
+    assert.ok(/^\s*pull_request:\s*\n\s*branches:\s*\n\s*-\s*main\b/m.test(yaml));
+    assert.ok(yaml.includes("- \"src/**\""));
+    assert.ok(yaml.includes("- \"public/**\""));
     assert.ok(yaml.includes("workflow_dispatch:"));
     assert.ok(yaml.includes('default: "build-only"'));
     assert.ok(yaml.includes("repository_dispatch:"));
     assert.ok(yaml.includes("types: [cms_publish]"));
-    assert.ok(yaml.includes("cancel-in-progress: false"));
+    assert.ok(yaml.includes("group: static-site-build-${{ github.ref }}"));
+    assert.ok(yaml.includes("cancel-in-progress: true"));
     assert.ok(yaml.includes("hostinger-production-public-html"));
+    assert.ok(yaml.includes("cancel-in-progress: false"));
     assert.ok(yaml.includes("vars.ENABLE_AUTO_PUBLISH == 'true'"));
     assert.ok(yaml.includes("vars.ENABLE_HOSTINGER_DEPLOY == 'true'"));
     assert.ok(yaml.includes("domains/talentwavedigital.com/nextjs-staging-preview"));
     assert.ok(yaml.includes("scripts/deploy-target-guard.ts"));
+    assert.ok(yaml.includes("scripts/stale-static-cleanup.ts"));
     assert.ok(yaml.includes("github.ref == 'refs/heads/main'"));
     assert.ok(yaml.includes("scripts/deploy-production-guard.ts"));
     assert.ok(yaml.includes(EXPECTED_PRODUCTION_PUBLIC_HTML));
@@ -379,11 +385,11 @@ describe("Talentwave Digital — Phase 5 Website Pages Integration & Publishing 
 
     assert.equal(
       prodIfExpr,
-      "github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.deploy_target == 'production'"
+      "github.ref == 'refs/heads/main' && ( github.event_name == 'push' || (github.event_name == 'repository_dispatch' && vars.ENABLE_AUTO_PUBLISH == 'true') || (github.event_name == 'workflow_dispatch' && inputs.deploy_target == 'production') )"
     );
     assert.equal(
       stagingIfExpr,
-      "vars.ENABLE_HOSTINGER_DEPLOY == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.deploy_target == 'stage-preview') || github.event_name == 'repository_dispatch')"
+      "github.ref == 'refs/heads/main' && vars.ENABLE_HOSTINGER_DEPLOY == 'true' && github.event_name == 'workflow_dispatch' && inputs.deploy_target == 'stage-preview'"
     );
 
     const evalGhaIf = (
@@ -393,6 +399,7 @@ describe("Talentwave Digital — Phase 5 Website Pages Integration & Publishing 
         eventName: string;
         deployTarget?: string;
         enableHostingerDeploy?: string;
+        enableAutoPublish?: string;
       }
     ): boolean => {
       const tokenMatches = expr.match(/&&|\|\||==|\(|\)|'[^']*'|[A-Za-z_][A-Za-z0-9_.]*/g) ?? [];
@@ -416,6 +423,8 @@ describe("Talentwave Digital — Phase 5 Website Pages Integration & Publishing 
             return ctx.deployTarget ?? "";
           case "vars.ENABLE_HOSTINGER_DEPLOY":
             return ctx.enableHostingerDeploy ?? "";
+          case "vars.ENABLE_AUTO_PUBLISH":
+            return ctx.enableAutoPublish ?? "";
           default:
             throw new Error(`Unsupported workflow expression identifier: ${token}`);
         }
@@ -460,30 +469,36 @@ describe("Talentwave Digital — Phase 5 Website Pages Integration & Publishing 
       return result;
     };
 
-    // 1. Push to main builds/validates only — NEVER deploys to production or staging
-    assert.equal(evalGhaIf(prodIfExpr, { ref: "refs/heads/main", eventName: "push", enableHostingerDeploy: "true" }), false);
+    // 1. Push to main (matching main-site paths) automatically deploys production ONLY (never staging)
+    assert.equal(evalGhaIf(prodIfExpr, { ref: "refs/heads/main", eventName: "push" }), true);
     assert.equal(evalGhaIf(stagingIfExpr, { ref: "refs/heads/main", eventName: "push", enableHostingerDeploy: "true" }), false);
 
-    // 2. Manual production deploy allowed ONLY on main + deploy_target == 'production'
+    // 2. Pull requests & pushes to non-main branches NEVER deploy to production or staging
+    assert.equal(evalGhaIf(prodIfExpr, { ref: "refs/heads/main", eventName: "pull_request" }), false);
+    assert.equal(evalGhaIf(prodIfExpr, { ref: "refs/heads/feature-test", eventName: "push" }), false);
+    assert.equal(evalGhaIf(stagingIfExpr, { ref: "refs/heads/main", eventName: "pull_request", enableHostingerDeploy: "true" }), false);
+
+    // 3. Manual production deploy allowed ONLY on main + deploy_target == 'production'
     assert.equal(evalGhaIf(prodIfExpr, { ref: "refs/heads/main", eventName: "workflow_dispatch", deployTarget: "production" }), true);
     assert.equal(evalGhaIf(stagingIfExpr, { ref: "refs/heads/main", eventName: "workflow_dispatch", deployTarget: "production", enableHostingerDeploy: "true" }), false);
 
-    // 3. Manual production deploy from ANY non-main branch is skipped
+    // 4. Manual production deploy from ANY non-main branch is skipped
     assert.equal(evalGhaIf(prodIfExpr, { ref: "refs/heads/feature-test", eventName: "workflow_dispatch", deployTarget: "production" }), false);
     assert.equal(evalGhaIf(prodIfExpr, { ref: "refs/tags/v1.0.0", eventName: "workflow_dispatch", deployTarget: "production" }), false);
 
-    // 4. Manual build-only NEVER deploys to production or staging (even on main)
+    // 5. Manual build-only NEVER deploys to production or staging (even on main)
     assert.equal(evalGhaIf(prodIfExpr, { ref: "refs/heads/main", eventName: "workflow_dispatch", deployTarget: "build-only" }), false);
     assert.equal(evalGhaIf(stagingIfExpr, { ref: "refs/heads/main", eventName: "workflow_dispatch", deployTarget: "build-only", enableHostingerDeploy: "true" }), false);
 
-    // 5. Manual stage-preview uses isolated staging only (never production)
+    // 6. Manual stage-preview uses isolated staging only (never production)
     assert.equal(evalGhaIf(prodIfExpr, { ref: "refs/heads/main", eventName: "workflow_dispatch", deployTarget: "stage-preview" }), false);
     assert.equal(evalGhaIf(stagingIfExpr, { ref: "refs/heads/main", eventName: "workflow_dispatch", deployTarget: "stage-preview", enableHostingerDeploy: "true" }), true);
     assert.equal(evalGhaIf(stagingIfExpr, { ref: "refs/heads/main", eventName: "workflow_dispatch", deployTarget: "stage-preview", enableHostingerDeploy: "false" }), false);
 
-    // 6. CMS repository_dispatch never triggers production deploy
-    assert.equal(evalGhaIf(prodIfExpr, { ref: "refs/heads/main", eventName: "repository_dispatch" }), false);
-    assert.equal(evalGhaIf(stagingIfExpr, { ref: "refs/heads/main", eventName: "repository_dispatch", enableHostingerDeploy: "true" }), true);
+    // 7. CMS repository_dispatch deploys production ONLY when ENABLE_AUTO_PUBLISH == 'true' (never staging)
+    assert.equal(evalGhaIf(prodIfExpr, { ref: "refs/heads/main", eventName: "repository_dispatch", enableAutoPublish: "true" }), true);
+    assert.equal(evalGhaIf(prodIfExpr, { ref: "refs/heads/main", eventName: "repository_dispatch", enableAutoPublish: "false" }), false);
+    assert.equal(evalGhaIf(stagingIfExpr, { ref: "refs/heads/main", eventName: "repository_dispatch", enableHostingerDeploy: "true" }), false);
   });
 
   test("6. Staging path guard rejects WordPress public_html, traversal, empty, and malformed paths while accepting isolated staging targets", () => {

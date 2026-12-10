@@ -4,6 +4,43 @@ on:
   push:
     branches:
       - main
+    paths:
+      - "src/**"
+      - "public/**"
+      - "scripts/build-static.ts"
+      - "scripts/sync-cms-media.ts"
+      - "scripts/deploy-production-guard.ts"
+      - "scripts/stale-static-cleanup.ts"
+      - "scripts/deploy-target-guard.ts"
+      - "tests/**"
+      - "next.config.ts"
+      - "postcss.config.mjs"
+      - "tsconfig.json"
+      - "eslint.config.mjs"
+      - "components.json"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/publish-static-site.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "src/**"
+      - "public/**"
+      - "scripts/build-static.ts"
+      - "scripts/sync-cms-media.ts"
+      - "scripts/deploy-production-guard.ts"
+      - "scripts/stale-static-cleanup.ts"
+      - "scripts/deploy-target-guard.ts"
+      - "tests/**"
+      - "next.config.ts"
+      - "postcss.config.mjs"
+      - "tsconfig.json"
+      - "eslint.config.mjs"
+      - "components.json"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/publish-static-site.yml"
   workflow_dispatch:
     inputs:
       deploy_target:
@@ -17,11 +54,6 @@ on:
   repository_dispatch:
     types: [cms_publish]
 
-# Never allow concurrent builds or deployments on the same branch to overlap
-concurrency:
-  group: static-site-publish-${{ github.ref }}
-  cancel-in-progress: false
-
 permissions:
   contents: read
 
@@ -29,10 +61,15 @@ jobs:
   build-and-validate:
     name: Build & Validate Static Export
     runs-on: ubuntu-latest
-    # Always run on push to main and manual workflow_dispatch;
+    # Cancel superseded queued/running builds on rapid pushes or CMS publishes so only latest state advances to deploy.
+    concurrency:
+      group: static-site-build-${{ github.ref }}
+      cancel-in-progress: true
+    # Always run on push/PR to main and manual workflow_dispatch;
     # repository_dispatch (CMS auto-publish) stays gated behind ENABLE_AUTO_PUBLISH == 'true'.
     if: >-
       github.event_name == 'push' ||
+      github.event_name == 'pull_request' ||
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'repository_dispatch' && vars.ENABLE_AUTO_PUBLISH == 'true')
     outputs:
@@ -114,14 +151,25 @@ jobs:
           include-hidden-files: true
           retention-days: 7
 
+      - name: Upload build manifest for safe stale-HTML cleanup
+        uses: actions/upload-artifact@v4
+        with:
+          name: talentwave-static-manifest
+          path: build-manifest.json
+          retention-days: 7
+
   deploy-production:
     name: Deploy Static Export to Hostinger Production
     needs: build-and-validate
     if: >-
       github.ref == 'refs/heads/main' &&
-      github.event_name == 'workflow_dispatch' &&
-      inputs.deploy_target == 'production'
+      (
+        github.event_name == 'push' ||
+        (github.event_name == 'repository_dispatch' && vars.ENABLE_AUTO_PUBLISH == 'true') ||
+        (github.event_name == 'workflow_dispatch' && inputs.deploy_target == 'production')
+      )
     runs-on: ubuntu-latest
+    # Never cancel an active SSH/rsync upload mid-transfer; queue sequentially instead.
     concurrency:
       group: hostinger-production-public-html
       cancel-in-progress: false
@@ -134,6 +182,7 @@ jobs:
             package.json
             package-lock.json
             scripts/deploy-production-guard.ts
+            scripts/stale-static-cleanup.ts
           sparse-checkout-cone-mode: false
 
       - name: Setup Node.js 22
@@ -163,6 +212,12 @@ jobs:
         with:
           name: talentwave-static-out
           path: dist-out/
+
+      - name: Download next build manifest
+        uses: actions/download-artifact@v4
+        with:
+          name: talentwave-static-manifest
+          path: .
 
       - name: Validate downloaded artifact before SSH upload
         run: |
@@ -354,6 +409,71 @@ jobs:
             -e "ssh -i ~/.ssh/hostinger_deploy_key -p ${HOSTINGER_SSH_PORT} -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/known_hosts -o IdentitiesOnly=yes -o BatchMode=yes" \
             dist-out/ "${HOSTINGER_SSH_USER}@${HOSTINGER_SSH_HOST}:${PROD_TARGET_ABS}/"
 
+      - name: Prune stale CMS-generated HTML files cleanly using manifest diff
+        env:
+          HOSTINGER_SSH_HOST: ${{ secrets.HOSTINGER_SSH_HOST }}
+          HOSTINGER_SSH_USER: ${{ secrets.HOSTINGER_SSH_USER }}
+          HOSTINGER_SSH_PORT: ${{ secrets.HOSTINGER_SSH_PORT }}
+          PROD_TARGET_ABS: ${{ steps.prod_guard.outputs.prod_target_abs }}
+          EXPECTED_DOMAIN_DIR: ${{ steps.prod_guard.outputs.expected_domain_dir }}
+        run: |
+          MANIFEST_REMOTE="${EXPECTED_DOMAIN_DIR}/.deploy-manifests/main-build-manifest.json"
+          ssh -i ~/.ssh/hostinger_deploy_key -p "${HOSTINGER_SSH_PORT}" \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile=~/.ssh/known_hosts \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            "${HOSTINGER_SSH_USER}@${HOSTINGER_SSH_HOST}" \
+            "mkdir -p \"${EXPECTED_DOMAIN_DIR}/.deploy-manifests\" && if [ -s \"${MANIFEST_REMOTE}\" ]; then cat \"${MANIFEST_REMOTE}\"; fi" > prev-manifest.json
+
+          if [ -s prev-manifest.json ] && [ -s build-manifest.json ]; then
+            npx tsx scripts/stale-static-cleanup.ts \
+              --prev prev-manifest.json \
+              --next build-manifest.json \
+              --plan-out stale-cleanup-plan.json
+            STALE_LIST=$(node -e '
+              const fs = require("node:fs");
+              const plan = JSON.parse(fs.readFileSync("stale-cleanup-plan.json", "utf8"));
+              if (plan.status === "ready" && Array.isArray(plan.staleHtmlFiles)) {
+                for (const f of plan.staleHtmlFiles) {
+                  if (/^[a-zA-Z0-9][a-zA-Z0-9._\/-]*\.html$/.test(f) && !f.includes("..")) {
+                    console.log(f);
+                  }
+                }
+              }
+            ')
+            if [ -n "${STALE_LIST}" ]; then
+              printf '%s\n' "${STALE_LIST}" | ssh -i ~/.ssh/hostinger_deploy_key -p "${HOSTINGER_SSH_PORT}" \
+                -o StrictHostKeyChecking=yes \
+                -o UserKnownHostsFile=~/.ssh/known_hosts \
+                -o IdentitiesOnly=yes \
+                -o BatchMode=yes \
+                "${HOSTINGER_SSH_USER}@${HOSTINGER_SSH_HOST}" \
+                bash -s -- "${PROD_TARGET_ABS}" <<'EOF'
+                set -euo pipefail
+                PROD_DIR="$1"
+                while IFS= read -r rel_html; do
+                  [ -z "${rel_html}" ] && continue
+                  case "${rel_html}" in
+                    ../*|*/../*|/*|wordpress-old/*|.private/*|.tmb/*|preview/*|cms/*)
+                      echo "Refusing unsafe stale path: ${rel_html}" >&2
+                      exit 1
+                      ;;
+                  esac
+                  if [ -f "${PROD_DIR}/${rel_html}" ]; then
+                    rm -f -- "${PROD_DIR}/${rel_html}"
+                    echo "Pruned stale HTML: ${rel_html}"
+                  fi
+                done
+              EOF
+            fi
+          fi
+
+          if [ -s build-manifest.json ]; then
+            rsync -az -e "ssh -i ~/.ssh/hostinger_deploy_key -p ${HOSTINGER_SSH_PORT} -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/known_hosts -o IdentitiesOnly=yes -o BatchMode=yes" \
+              build-manifest.json "${HOSTINGER_SSH_USER}@${HOSTINGER_SSH_HOST}:${MANIFEST_REMOTE}"
+          fi
+
       - name: Verify deployed production files and protected directories
         env:
           HOSTINGER_SSH_HOST: ${{ secrets.HOSTINGER_SSH_HOST }}
@@ -425,6 +545,17 @@ jobs:
             fi
           EOF
 
+      - name: Verify live HTTPS endpoints after production upload
+        run: |
+          for route in "/" "/services" "/blog" "/contact" "/sitemap.xml"; do
+            code=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 15 "https://talentwavedigital.com${route}")
+            echo "GET https://talentwavedigital.com${route} -> HTTP ${code}"
+            if [ "${code}" != "200" ]; then
+              echo "::error::Expected HTTP 200 on https://talentwavedigital.com${route}, got HTTP ${code}."
+              exit 1
+            fi
+          done
+
       - name: Clean up temporary SSH credentials
         if: always()
         run: rm -f ~/.ssh/hostinger_deploy_key ~/.ssh/known_hosts
@@ -433,12 +564,14 @@ jobs:
     name: Stage Preview to Isolated Directory
     needs: build-and-validate
     runs-on: ubuntu-latest
-    environment: staging-preview
-    # Staging deployment remains disabled by default until explicitly enabled;
-    # never runs on pushes to main so staging and production deployments stay strictly separated.
+    # Uses repository-level variables/secrets directly (no unconfigured GitHub Environment required).
+    # Staging deployment remains disabled by default until ENABLE_HOSTINGER_DEPLOY == 'true';
+    # runs ONLY on explicit manual workflow_dispatch (deploy_target == 'stage-preview') on main.
     if: >-
+      github.ref == 'refs/heads/main' &&
       vars.ENABLE_HOSTINGER_DEPLOY == 'true' &&
-      ((github.event_name == 'workflow_dispatch' && inputs.deploy_target == 'stage-preview') || github.event_name == 'repository_dispatch')
+      github.event_name == 'workflow_dispatch' &&
+      inputs.deploy_target == 'stage-preview'
 
     steps:
       - name: Check out guard script & validate isolated staging path (fail closed)
@@ -486,6 +619,12 @@ jobs:
         with:
           name: talentwave-static-out
           path: dist-out/
+
+      - name: Download next build manifest
+        uses: actions/download-artifact@v4
+        with:
+          name: talentwave-static-manifest
+          path: .
 
       - name: Configure SSH transport safely
         env:

@@ -234,7 +234,7 @@ describe("Phase 5 — Published-Content Deletion Handling & Dispatch Routing Saf
     }
   });
 
-  test("3. repository_dispatch routing keeps auto-publish off by default and isolates main vs portfolio deploy targets", async () => {
+  test("3. repository_dispatch and path-aware push routing isolate main site, portfolio, and CMS deploy targets", async () => {
     const mainWorkflow = await fs.readFile(
       path.resolve(".github/workflows/publish-static-site.yml"),
       "utf8"
@@ -243,21 +243,35 @@ describe("Phase 5 — Published-Content Deletion Handling & Dispatch Routing Saf
       path.resolve(".github/workflows/publish-portfolio.yml"),
       "utf8"
     );
-
-    // Main site: cms_publish only, gated by ENABLE_AUTO_PUBLISH == 'true', deploy-production requires manual workflow_dispatch (never push or repository_dispatch)
-    assert.match(mainWorkflow, /types:\s*\[cms_publish\]/);
-    assert.equal(mainWorkflow.includes("portfolio_publish"), false);
-    assert.match(
-      mainWorkflow,
-      /deploy-production:[\s\S]*?if:\s*>-?\s*\n\s*github\.ref == 'refs\/heads\/main' &&\s*\n\s*github\.event_name == 'workflow_dispatch' &&\s*\n\s*inputs\.deploy_target == 'production'/
+    const cmsWorkflow = await fs.readFile(
+      path.resolve(".github/workflows/publish-cms.yml"),
+      "utf8"
     );
 
-    // Portfolio: portfolio_publish only, gated by ENABLE_AUTO_PUBLISH == 'true' AND ENABLE_PORTFOLIO_DEPLOY == 'true', never triggers on push
+    // Main site: cms_publish only, path-filtered main push + ENABLE_AUTO_PUBLISH-gated dispatch, never pull_request
+    assert.match(mainWorkflow, /types:\s*\[cms_publish\]/);
+    assert.equal(mainWorkflow.includes("portfolio_publish"), false);
+    assert.match(mainWorkflow, /pull_request:/);
+    assert.match(mainWorkflow, /group:\s*static-site-build-\$\{\{\s*github\.ref\s*\}\}/);
+    assert.match(mainWorkflow, /group:\s*hostinger-production-public-html/);
+    assert.match(mainWorkflow, /vars\.ENABLE_AUTO_PUBLISH == 'true'/);
+
+    // Portfolio: portfolio_publish only, path-filtered main push + ENABLE_AUTO_PUBLISH + ENABLE_PORTFOLIO_DEPLOY, never pull_request
     assert.match(portfolioWorkflow, /types:\s*\[portfolio_publish\]/);
     assert.equal(portfolioWorkflow.includes("cms_publish"), false);
+    assert.match(portfolioWorkflow, /pull_request:/);
     assert.match(portfolioWorkflow, /vars\.ENABLE_PORTFOLIO_DEPLOY == 'true'/);
     assert.match(portfolioWorkflow, /vars\.ENABLE_AUTO_PUBLISH == 'true'/);
     const deployPortfolioSection = portfolioWorkflow.slice(portfolioWorkflow.indexOf("deploy-portfolio:"));
-    assert.equal(deployPortfolioSection.includes("github.event_name == 'push'"), false);
+    assert.equal(deployPortfolioSection.includes("pull_request"), false);
+    assert.match(deployPortfolioSection, /github\.ref == 'refs\/heads\/main'/);
+
+    // CMS: cms/** path-filtered CI validation and build only (runtime deployed by Hostinger Git Auto-deployment / hbuilds)
+    assert.match(cmsWorkflow, /-\s*"cms\/\*\*"/);
+    assert.match(cmsWorkflow, /pull_request:/);
+    assert.match(cmsWorkflow, /\bvalidate-cms:/);
+    assert.equal(cmsWorkflow.includes("CMS_HOSTINGER_DEPLOY_WEBHOOK"), false);
+    assert.equal(cmsWorkflow.includes("deploy-cms:"), false);
+    assert.equal(cmsWorkflow.includes("HOSTINGER_SSH_"), false);
   });
 });

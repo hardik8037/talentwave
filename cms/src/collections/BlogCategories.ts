@@ -4,6 +4,10 @@ import {
   createCollectionAuditAfterChangeHook,
   createCollectionAuditAfterDeleteHook,
 } from "@/lib/audit/logger";
+import {
+  createPublishDispatchAfterChangeHook,
+  createPublishDispatchAfterDeleteHook,
+} from "@/lib/publishing/dispatch";
 import { createLegacyIdField } from "@/fields/legacy";
 import { createSlugField } from "@/fields/slug";
 import { createSeoField } from "@/fields/seo";
@@ -39,8 +43,18 @@ export const BlogCategories: CollectionConfig = {
       hasPermission(req.user as AuthUserLike | null | undefined, "categories", "delete"),
   },
   hooks: {
-    afterChange: [createCollectionAuditAfterChangeHook("Blog Category")],
-    afterDelete: [createCollectionAuditAfterDeleteHook("Blog Category")],
+    afterChange: [
+      createCollectionAuditAfterChangeHook("Blog Category"),
+      createPublishDispatchAfterChangeHook("blog-categories", "cms_publish", {
+        alwaysLive: true,
+      }),
+    ],
+    afterDelete: [
+      createCollectionAuditAfterDeleteHook("Blog Category"),
+      createPublishDispatchAfterDeleteHook("blog-categories", "cms_publish", {
+        alwaysLive: true,
+      }),
+    ],
   },
   fields: [
     {

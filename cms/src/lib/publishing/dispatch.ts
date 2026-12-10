@@ -31,6 +31,28 @@ export interface PublishDispatchResult {
 }
 
 const VALID_GITHUB_REPO_PATTERN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+const RETRYABLE_HTTP_STATUSES = new Set([429, 500, 502, 503, 504]);
+const DEFAULT_MAX_ATTEMPTS = 3;
+const DEFAULT_RETRY_DELAY_MS = 250;
+const DEFAULT_DEDUPE_WINDOW_MS = 1500;
+
+const inFlightDispatches = new Map<string, Promise<PublishDispatchResult>>();
+const recentDispatches = new Map<
+  string,
+  { timestamp: number; result: PublishDispatchResult }
+>();
+
+function sleep(ms: number): Promise<void> {
+  if (ms <= 0) {
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export function clearDispatchDedupeCacheForTests(): void {
+  inFlightDispatches.clear();
+  recentDispatches.clear();
+}
 
 /**
  * Resolves the isolated GitHub `repository_dispatch` event type for a CMS resource.
@@ -54,10 +76,15 @@ export function shouldDispatchPublishEvent(params: {
   doc?: { editorialStatus?: unknown; _status?: unknown } | null;
   previousDoc?: { editorialStatus?: unknown; _status?: unknown } | null;
   context?: Record<string, unknown>;
+  alwaysLive?: boolean;
 }): boolean {
-  const { doc, previousDoc, context } = params;
+  const { doc, previousDoc, context, alwaysLive } = params;
   if (context?.skipPublishDispatch === true || context?.skipAudit === true) {
     return false;
+  }
+
+  if (alwaysLive) {
+    return true;
   }
 
   const isNowPublished =
@@ -77,10 +104,15 @@ export function shouldDispatchPublishEvent(params: {
 export function shouldDispatchDeletePublishEvent(params: {
   doc?: { editorialStatus?: unknown; _status?: unknown } | null;
   context?: Record<string, unknown>;
+  alwaysLive?: boolean;
 }): boolean {
-  const { doc, context } = params;
+  const { doc, context, alwaysLive } = params;
   if (context?.skipPublishDispatch === true || context?.skipAudit === true) {
     return false;
+  }
+
+  if (alwaysLive) {
+    return Boolean(doc);
   }
 
   return doc?.editorialStatus === "published" && doc?._status !== "draft";
@@ -107,14 +139,19 @@ export function resolveWebhookAuditAction(
 
 /**
  * Safely triggers a GitHub Actions `repository_dispatch` (`cms_publish` or `portfolio_publish`) when explicitly enabled.
+ * Coalesces duplicate rapid triggers for the same record/action and retries transient HTTP 429/5xx/network failures.
  * Disabled by default until `GITHUB_DEPLOY_DISPATCH_ENABLED="true"` and credentials are set.
  */
 export async function dispatchGitHubPublishEvent(options: {
   resource: string;
+  recordId?: string | null;
   slug?: string;
   action: PublishDispatchAction;
   eventType?: GitHubPublishEventType;
   fetchFn?: FetchLike;
+  maxAttempts?: number;
+  retryDelayMs?: number;
+  dedupeWindowMs?: number;
   env?: Pick<
     CmsEnv,
     | "GITHUB_DEPLOY_DISPATCH_ENABLED"
@@ -152,61 +189,128 @@ export async function dispatchGitHubPublishEvent(options: {
     };
   }
 
-  const fetchFn = options.fetchFn ?? fetch;
-  try {
-    const response = await fetchFn(
-      `https://api.github.com/repos/${sanitizedRepo}/dispatches`,
-      {
-        method: "POST",
-        headers: {
-          Accept: "application/vnd.github+json",
-          Authorization: `Bearer ${token}`,
-          "User-Agent": "talentwave-cms-publisher",
-          "X-GitHub-Api-Version": "2022-11-28",
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          event_type: eventType,
-          client_payload: {
-            resource: options.resource,
-            slug: options.slug ?? null,
-            action: options.action,
-            triggeredAt: new Date().toISOString(),
-          },
-        }),
-        signal: AbortSignal.timeout(5000),
-      }
-    );
+  const dedupeWindowMs = Math.max(
+    0,
+    options.dedupeWindowMs ?? DEFAULT_DEDUPE_WINDOW_MS
+  );
+  const dedupeKey = [
+    sanitizedRepo,
+    eventType,
+    options.resource,
+    options.recordId ?? "",
+    options.slug ?? "",
+    options.action,
+  ].join(":");
 
-    if (!response.ok) {
-      return {
-        dispatched: false,
-        reason: "failed",
-        statusCode: response.status,
-        eventType,
-        targetRepo: sanitizedRepo,
-        errorMessage: `GitHub repository_dispatch responded with HTTP ${response.status}.`,
-      };
+  const existingInFlight = inFlightDispatches.get(dedupeKey);
+  if (existingInFlight) {
+    return existingInFlight;
+  }
+
+  if (dedupeWindowMs > 0) {
+    const cached = recentDispatches.get(dedupeKey);
+    if (cached && Date.now() - cached.timestamp < dedupeWindowMs) {
+      return cached.result;
     }
+  }
 
-    return {
-      dispatched: true,
-      reason: "dispatched",
-      statusCode: response.status,
-      eventType,
-      targetRepo: sanitizedRepo,
-    };
-  } catch (err) {
-    return {
+  const fetchFn = options.fetchFn ?? fetch;
+  const maxAttempts = Math.max(1, Math.min(5, options.maxAttempts ?? DEFAULT_MAX_ATTEMPTS));
+  const baseRetryDelayMs = Math.max(0, options.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS);
+
+  const runPromise = (async (): Promise<PublishDispatchResult> => {
+    let lastResult: PublishDispatchResult = {
       dispatched: false,
       reason: "failed",
       eventType,
       targetRepo: sanitizedRepo,
-      errorMessage:
-        err instanceof Error
-          ? err.message.slice(0, 200)
-          : "Network request failed while dispatching GitHub webhook.",
+      errorMessage: "GitHub dispatch failed before attempt completed.",
     };
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        const response = await fetchFn(
+          `https://api.github.com/repos/${sanitizedRepo}/dispatches`,
+          {
+            method: "POST",
+            headers: {
+              Accept: "application/vnd.github+json",
+              Authorization: `Bearer ${token}`,
+              "User-Agent": "talentwave-cms-publisher",
+              "X-GitHub-Api-Version": "2022-11-28",
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              event_type: eventType,
+              client_payload: {
+                resource: options.resource,
+                slug: options.slug ?? null,
+                action: options.action,
+                attempt,
+                triggeredAt: new Date().toISOString(),
+              },
+            }),
+            signal: AbortSignal.timeout(5000),
+          }
+        );
+
+        if (response.ok) {
+          lastResult = {
+            dispatched: true,
+            reason: "dispatched",
+            statusCode: response.status,
+            eventType,
+            targetRepo: sanitizedRepo,
+          };
+          if (dedupeWindowMs > 0) {
+            recentDispatches.set(dedupeKey, {
+              timestamp: Date.now(),
+              result: lastResult,
+            });
+          }
+          return lastResult;
+        }
+
+        lastResult = {
+          dispatched: false,
+          reason: "failed",
+          statusCode: response.status,
+          eventType,
+          targetRepo: sanitizedRepo,
+          errorMessage: `GitHub repository_dispatch responded with HTTP ${response.status}.`,
+        };
+
+        if (!RETRYABLE_HTTP_STATUSES.has(response.status) || attempt >= maxAttempts) {
+          return lastResult;
+        }
+      } catch (err) {
+        lastResult = {
+          dispatched: false,
+          reason: "failed",
+          eventType,
+          targetRepo: sanitizedRepo,
+          errorMessage:
+            err instanceof Error
+              ? err.message.slice(0, 200)
+              : "Network request failed while dispatching GitHub webhook.",
+        };
+
+        if (attempt >= maxAttempts) {
+          return lastResult;
+        }
+      }
+
+      await sleep(baseRetryDelayMs * attempt);
+    }
+
+    return lastResult;
+  })();
+
+  inFlightDispatches.set(dedupeKey, runPromise);
+  try {
+    return await runPromise;
+  } finally {
+    inFlightDispatches.delete(dedupeKey);
   }
 }
 
@@ -223,6 +327,9 @@ export async function executePublishDispatchWithAudit(options: {
   action: PublishDispatchAction;
   eventType?: GitHubPublishEventType;
   fetchFn?: FetchLike;
+  maxAttempts?: number;
+  retryDelayMs?: number;
+  dedupeWindowMs?: number;
   env?: Pick<
     CmsEnv,
     | "GITHUB_DEPLOY_DISPATCH_ENABLED"
@@ -232,10 +339,14 @@ export async function executePublishDispatchWithAudit(options: {
 }): Promise<PublishDispatchResult> {
   const result = await dispatchGitHubPublishEvent({
     resource: options.resource,
+    recordId: options.recordId,
     slug: options.slug,
     action: options.action,
     eventType: options.eventType,
     fetchFn: options.fetchFn,
+    maxAttempts: options.maxAttempts,
+    retryDelayMs: options.retryDelayMs,
+    dedupeWindowMs: options.dedupeWindowMs,
     env: options.env,
   });
 
@@ -269,33 +380,145 @@ export async function executePublishDispatchWithAudit(options: {
 }
 
 /**
+ * Safely retries a failed `PUBLISH_WEBHOOK_FAILED` audit entry for authorized publishers.
+ */
+export async function retryFailedPublishDispatch(options: {
+  req: PayloadRequest;
+  auditLogId: string;
+  fetchFn?: FetchLike;
+  maxAttempts?: number;
+  retryDelayMs?: number;
+  env?: Pick<
+    CmsEnv,
+    | "GITHUB_DEPLOY_DISPATCH_ENABLED"
+    | "GITHUB_DEPLOY_REPO"
+    | "GITHUB_DEPLOY_PAT"
+  >;
+}): Promise<PublishDispatchResult> {
+  const user = options.req.user as AuthUserLike | null | undefined;
+  if (!hasPermission(user, "publishing", "publish")) {
+    throw new Error("Insufficient permission to retry publish webhook dispatch.");
+  }
+
+  const auditEntry = await options.req.payload.findByID({
+    collection: "audit-logs",
+    id: options.auditLogId,
+    depth: 0,
+    overrideAccess: true,
+  });
+
+  if (!auditEntry || auditEntry.action !== "PUBLISH_WEBHOOK_FAILED") {
+    throw new Error("Only failed publish webhook audit entries can be retried.");
+  }
+
+  const metadata = (auditEntry.metadata ?? {}) as {
+    resource?: unknown;
+    slug?: unknown;
+    triggerAction?: unknown;
+    eventType?: unknown;
+  };
+  const resource =
+    typeof metadata.resource === "string" && metadata.resource
+      ? metadata.resource
+      : String(auditEntry.resource);
+  const triggerAction =
+    metadata.triggerAction === "publish" ||
+    metadata.triggerAction === "update" ||
+    metadata.triggerAction === "unpublish" ||
+    metadata.triggerAction === "delete"
+      ? metadata.triggerAction
+      : "update";
+  const eventType =
+    metadata.eventType === "cms_publish" || metadata.eventType === "portfolio_publish"
+      ? metadata.eventType
+      : undefined;
+
+  return executePublishDispatchWithAudit({
+    req: options.req,
+    resource,
+    recordId: auditEntry.recordId ? String(auditEntry.recordId) : undefined,
+    slug: typeof metadata.slug === "string" ? metadata.slug : undefined,
+    action: triggerAction,
+    eventType,
+    fetchFn: options.fetchFn,
+    maxAttempts: options.maxAttempts,
+    retryDelayMs: options.retryDelayMs,
+    dedupeWindowMs: 0,
+    env: options.env,
+  });
+}
+
+/**
  * Creates a non-blocking Payload `afterChange` hook that dispatches a publish event
- * strictly for live-published changes when auto-publishing is enabled and records
- * structured webhook outcome audit logs.
+ * strictly for live-published changes (ignoring draft-version saves over published docs)
+ * and records structured webhook outcome audit logs.
  */
 export function createPublishDispatchAfterChangeHook(
   resourceName: string,
-  eventType?: GitHubPublishEventType
+  eventType?: GitHubPublishEventType,
+  options?: { alwaysLive?: boolean }
 ): CollectionAfterChangeHook {
   const resolvedEventType = resolvePublishDispatchEventType(
     resourceName,
     eventType
   );
-  return async ({ doc, previousDoc, req }) => {
+  const alwaysLive = Boolean(options?.alwaysLive);
+  return async ({ collection, doc, previousDoc, req }) => {
+    const docRecord = doc as {
+      id?: unknown;
+      slug?: unknown;
+      editorialStatus?: unknown;
+      _status?: unknown;
+    };
+    const contextObj = req.context as Record<string, unknown> | undefined;
+    const liveBeforeKey =
+      docRecord?.id !== undefined
+        ? `__livePublishedBefore_${collection.slug}_${String(docRecord.id)}`
+        : "";
+    const effectivePreviousDoc =
+      liveBeforeKey && contextObj?.[liveBeforeKey] === true
+        ? { editorialStatus: "published", _status: "published" }
+        : (previousDoc as { editorialStatus?: unknown; _status?: unknown } | undefined);
+
     if (
       !shouldDispatchPublishEvent({
         doc: doc as { editorialStatus?: unknown; _status?: unknown },
-        previousDoc: previousDoc as { editorialStatus?: unknown; _status?: unknown } | undefined,
-        context: req.context as Record<string, unknown> | undefined,
+        previousDoc: effectivePreviousDoc,
+        context: contextObj,
+        alwaysLive,
       })
     ) {
       return doc;
     }
 
-    const isNowPublished =
-      (doc as { editorialStatus?: unknown; _status?: unknown })?.editorialStatus ===
-        "published" &&
-      (doc as { _status?: unknown })?._status !== "draft";
+    const isNowPublished = alwaysLive
+      ? true
+      : docRecord?.editorialStatus === "published" &&
+        docRecord?._status !== "draft";
+
+    // When versions.drafts is enabled and an editor saves a draft revision over an
+    // already-published document (?draft=true / local draft: true), Payload leaves the live
+    // published row intact. Verify the live row before treating it as an unpublish.
+    if (!alwaysLive && !isNowPublished && docRecord?.id !== undefined) {
+      try {
+        const liveRow = (await req.payload.findByID({
+          collection: collection.slug,
+          id: docRecord.id as string | number,
+          draft: false,
+          depth: 0,
+          overrideAccess: true,
+          req,
+        })) as { editorialStatus?: unknown; _status?: unknown } | null | undefined;
+        if (
+          liveRow?.editorialStatus === "published" &&
+          liveRow?._status === "published"
+        ) {
+          return doc;
+        }
+      } catch {
+        // Proceed with unpublish dispatch if live row lookup fails
+      }
+    }
 
     const action: PublishDispatchAction = isNowPublished
       ? previousDoc
@@ -303,7 +526,6 @@ export function createPublishDispatchAfterChangeHook(
         : "publish"
       : "unpublish";
 
-    const docRecord = doc as { id?: unknown; slug?: unknown };
     await executePublishDispatchWithAudit({
       req,
       resource: resourceName,
@@ -323,17 +545,20 @@ export function createPublishDispatchAfterChangeHook(
  */
 export function createPublishDispatchAfterDeleteHook(
   resourceName: string,
-  eventType?: GitHubPublishEventType
+  eventType?: GitHubPublishEventType,
+  options?: { alwaysLive?: boolean }
 ): CollectionAfterDeleteHook {
   const resolvedEventType = resolvePublishDispatchEventType(
     resourceName,
     eventType
   );
+  const alwaysLive = Boolean(options?.alwaysLive);
   return async ({ doc, id, req }) => {
     if (
       !shouldDispatchDeletePublishEvent({
         doc: doc as { editorialStatus?: unknown; _status?: unknown } | undefined,
         context: req.context as Record<string, unknown> | undefined,
+        alwaysLive,
       })
     ) {
       return doc;

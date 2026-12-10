@@ -5,8 +5,11 @@ import { getPayload, type Payload, type PayloadRequest } from "payload";
 import configPromise from "../src/payload.config";
 import { AuditLogs } from "../src/collections/AuditLogs";
 import {
+  clearDispatchDedupeCacheForTests,
+  dispatchGitHubPublishEvent,
   executePublishDispatchWithAudit,
   resolveWebhookAuditAction,
+  retryFailedPublishDispatch,
   shouldDispatchDeletePublishEvent,
 } from "../src/lib/publishing/dispatch";
 
@@ -26,6 +29,7 @@ describe("Phase 5 — Publishing Webhook Audit Logging & Published-Content Delet
   const createdIds = {
     pages: [] as string[],
     portfolioProjects: [] as string[],
+    blogCategories: [] as string[],
   };
 
   before(async () => {
@@ -60,6 +64,16 @@ describe("Phase 5 — Publishing Webhook Audit Logging & Published-Content Delet
       await payload
         .delete({
           collection: "portfolio-projects",
+          id,
+          overrideAccess: true,
+          context: { skipAudit: true, skipPublishDispatch: true },
+        })
+        .catch(() => {});
+    }
+    for (const id of createdIds.blogCategories) {
+      await payload
+        .delete({
+          collection: "blog-categories",
           id,
           overrideAccess: true,
           context: { skipAudit: true, skipPublishDispatch: true },
@@ -403,5 +417,252 @@ describe("Phase 5 — Publishing Webhook Audit Logging & Published-Content Delet
         ?.eventType,
       "portfolio_publish"
     );
+  });
+
+  test("4. Deduplicates concurrent dispatches, retries transient errors, and retries failed AuditLogs safely", async () => {
+    assert.ok(ownerDoc);
+    clearDispatchDedupeCacheForTests();
+    const req = createSyntheticReq(payload, ownerDoc);
+
+    // 4a. Transient 503 followed by 204 succeeds within bounded retries
+    let attempts = 0;
+    const retryRes = await dispatchGitHubPublishEvent({
+      resource: "pages",
+      recordId: `retry-${RUN_ID}`,
+      slug: `retry-${RUN_ID}`,
+      action: "update",
+      retryDelayMs: 1,
+      maxAttempts: 3,
+      dedupeWindowMs: 0,
+      env: {
+        GITHUB_DEPLOY_DISPATCH_ENABLED: true,
+        GITHUB_DEPLOY_REPO: "hardik8037/talentwave",
+        GITHUB_DEPLOY_PAT: "ghp_superSecretTokenShouldNeverBeLogged123",
+      },
+      fetchFn: async () => {
+        attempts += 1;
+        return attempts === 1
+          ? new Response("Service Unavailable", { status: 503 })
+          : new Response(null, { status: 204 });
+      },
+    });
+    assert.equal(retryRes.dispatched, true);
+    assert.equal(attempts, 2);
+
+    // 4b. Concurrent identical dispatches coalesce into a single HTTP request
+    clearDispatchDedupeCacheForTests();
+    let concurrentCalls = 0;
+    const [c1, c2] = await Promise.all([
+      dispatchGitHubPublishEvent({
+        resource: "portfolio-projects",
+        recordId: `coalesce-${RUN_ID}`,
+        slug: `coalesce-${RUN_ID}`,
+        action: "update",
+        env: {
+          GITHUB_DEPLOY_DISPATCH_ENABLED: true,
+          GITHUB_DEPLOY_REPO: "hardik8037/talentwave",
+          GITHUB_DEPLOY_PAT: "ghp_superSecretTokenShouldNeverBeLogged123",
+        },
+        fetchFn: async () => {
+          concurrentCalls += 1;
+          await new Promise((r) => setTimeout(r, 15));
+          return new Response(null, { status: 204 });
+        },
+      }),
+      dispatchGitHubPublishEvent({
+        resource: "portfolio-projects",
+        recordId: `coalesce-${RUN_ID}`,
+        slug: `coalesce-${RUN_ID}`,
+        action: "update",
+        env: {
+          GITHUB_DEPLOY_DISPATCH_ENABLED: true,
+          GITHUB_DEPLOY_REPO: "hardik8037/talentwave",
+          GITHUB_DEPLOY_PAT: "ghp_superSecretTokenShouldNeverBeLogged123",
+        },
+        fetchFn: async () => {
+          concurrentCalls += 1;
+          return new Response(null, { status: 204 });
+        },
+      }),
+    ]);
+    assert.equal(c1.dispatched, true);
+    assert.equal(c2.dispatched, true);
+    assert.equal(concurrentCalls, 1);
+
+    // 4c. Retry a failed audit log row cleanly
+    const failedAuditResult = await executePublishDispatchWithAudit({
+      req,
+      resource: "services",
+      recordId: `failed-retry-target-${RUN_ID}`,
+      slug: `failed-retry-target-${RUN_ID}`,
+      action: "publish",
+      maxAttempts: 1,
+      dedupeWindowMs: 0,
+      env: {
+        GITHUB_DEPLOY_DISPATCH_ENABLED: true,
+        GITHUB_DEPLOY_REPO: "hardik8037/talentwave",
+        GITHUB_DEPLOY_PAT: "ghp_superSecretTokenShouldNeverBeLogged123",
+      },
+      fetchFn: async () => new Response("Bad Request", { status: 400 }),
+    });
+    assert.equal(failedAuditResult.reason, "failed");
+
+    const failedLogs = await payload.find({
+      collection: "audit-logs",
+      where: {
+        and: [
+          { recordId: { equals: `failed-retry-target-${RUN_ID}` } },
+          { action: { equals: "PUBLISH_WEBHOOK_FAILED" } },
+        ],
+      },
+      limit: 1,
+      overrideAccess: true,
+    });
+    assert.equal(failedLogs.docs.length, 1);
+
+    const recovered = await retryFailedPublishDispatch({
+      req,
+      auditLogId: String(failedLogs.docs[0].id),
+      env: {
+        GITHUB_DEPLOY_DISPATCH_ENABLED: true,
+        GITHUB_DEPLOY_REPO: "hardik8037/talentwave",
+        GITHUB_DEPLOY_PAT: "ghp_superSecretTokenShouldNeverBeLogged123",
+      },
+      fetchFn: async () => new Response(null, { status: 204 }),
+    });
+    assert.equal(recovered.dispatched, true);
+    assert.equal(recovered.reason, "dispatched");
+  });
+
+  test("5. Draft-version save over a published page does NOT dispatch unpublish, while real unpublish DOES", async () => {
+    assert.ok(ownerDoc);
+    const liveSlug = `phase5-draft-over-live-${RUN_ID}`;
+    const page = await payload.create({
+      collection: "pages",
+      user: ownerDoc as unknown as PayloadRequest["user"],
+      data: {
+        title: `Live Page ${RUN_ID}`,
+        slug: liveSlug,
+        pageTemplate: "standard",
+        editorialStatus: "published",
+        _status: "published",
+        seo: {
+          seoTitle: "Live Page",
+          metaDescription: "Published baseline page for draft revision isolation test.",
+        },
+      },
+      overrideAccess: true,
+    });
+    const pageId = String(page.id);
+    createdIds.pages.push(pageId);
+
+    // Save a draft revision without changing live published status
+    await payload.update({
+      collection: "pages",
+      id: pageId,
+      user: ownerDoc as unknown as PayloadRequest["user"],
+      draft: true,
+      data: {
+        title: `Draft Revision ${RUN_ID}`,
+      },
+      overrideAccess: true,
+    });
+
+    const afterDraftLogs = await payload.find({
+      collection: "audit-logs",
+      where: {
+        and: [
+          { recordId: { equals: pageId } },
+          { resource: { equals: "pages" } },
+        ],
+      },
+      limit: 20,
+      overrideAccess: true,
+    });
+    const unpublishAfterDraft = afterDraftLogs.docs.find(
+      (d) =>
+        String(d.action).startsWith("PUBLISH_WEBHOOK_") &&
+        (d as unknown as { metadata?: { triggerAction?: string } }).metadata?.triggerAction ===
+          "unpublish"
+    );
+    assert.equal(
+      Boolean(unpublishAfterDraft),
+      false,
+      "Saving a draft revision on a live page must not trigger an unpublish webhook"
+    );
+
+    // Explicitly unpublish live row -> MUST emit unpublish webhook
+    await payload.update({
+      collection: "pages",
+      id: pageId,
+      user: ownerDoc as unknown as PayloadRequest["user"],
+      data: {
+        editorialStatus: "draft",
+        _status: "draft",
+      },
+      overrideAccess: true,
+    });
+
+    const afterUnpublishLogs = await payload.find({
+      collection: "audit-logs",
+      where: {
+        and: [
+          { recordId: { equals: pageId } },
+          { resource: { equals: "pages" } },
+        ],
+      },
+      limit: 20,
+      overrideAccess: true,
+    });
+    const unpublishAudit = afterUnpublishLogs.docs.find(
+      (d) =>
+        String(d.action).startsWith("PUBLISH_WEBHOOK_") &&
+        (d as unknown as { metadata?: { triggerAction?: string } }).metadata?.triggerAction ===
+          "unpublish"
+    );
+    assert.ok(unpublishAudit, "Explicit unpublish must record webhook unpublish audit entry");
+  });
+
+  test("6. BlogCategories change and delete hooks dispatch cms_publish webhook audit entries", async () => {
+    assert.ok(ownerDoc);
+    const cat = await payload.create({
+      collection: "blog-categories",
+      user: ownerDoc as unknown as PayloadRequest["user"],
+      data: {
+        name: `Category ${RUN_ID}`,
+        slug: `cat-${RUN_ID}`,
+      },
+      overrideAccess: true,
+    });
+    const catId = String(cat.id);
+    createdIds.blogCategories.push(catId);
+
+    await payload.delete({
+      collection: "blog-categories",
+      id: catId,
+      user: ownerDoc as unknown as PayloadRequest["user"],
+      overrideAccess: true,
+    });
+
+    const catLogs = await payload.find({
+      collection: "audit-logs",
+      where: {
+        and: [
+          { recordId: { equals: catId } },
+          { resource: { equals: "blog-categories" } },
+        ],
+      },
+      limit: 10,
+      overrideAccess: true,
+    });
+    const publishDeleteLog = catLogs.docs.find(
+      (d) =>
+        String(d.action).startsWith("PUBLISH_WEBHOOK_") &&
+        (d as unknown as { metadata?: { eventType?: string; triggerAction?: string } }).metadata
+          ?.eventType === "cms_publish" &&
+        (d as unknown as { metadata?: { triggerAction?: string } }).metadata?.triggerAction ===
+          "delete"
+    );
+    assert.ok(publishDeleteLog, "BlogCategory delete must dispatch cms_publish audit log");
   });
 });
