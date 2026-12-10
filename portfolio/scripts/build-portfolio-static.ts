@@ -67,55 +67,113 @@ export async function runPortfolioStaticBuild(): Promise<PortfolioBuildReport> {
 
   await fs.rm(path.join(rootDir, ".next"), { recursive: true, force: true });
 
-  const buildResult = spawnSync(
-    process.platform === "win32" ? "npx.cmd" : "npx",
-    ["next", "build"],
-    {
-      cwd: rootDir,
-      stdio: "inherit",
-      env: process.env,
-    }
-  );
-
-  if (buildResult.status !== 0) {
-    throw new Error(`Portfolio Next.js static build exited with code ${buildResult.status ?? 1}.`);
-  }
-
   const outDir = path.join(rootDir, "out");
-  const requiredFiles = ["index.html", "404.html", "sitemap.xml", "robots.txt", ".htaccess"];
-  for (const rel of requiredFiles) {
-    const stat = await fs.stat(path.join(outDir, rel));
-    if (!stat.isFile() || stat.size === 0) {
-      throw new Error(`Missing or empty required static artifact: out/${rel}`);
-    }
+  const backupOutDir = path.join(rootDir, ".out-rollback-backup");
+  let hadExistingOut = false;
+  try {
+    await fs.access(outDir);
+    hadExistingOut = true;
+  } catch {
+    hadExistingOut = false;
   }
 
-  const allOutFiles = await walkFiles(outDir);
-  const htmlFiles = allOutFiles.filter((file) => file.endsWith(".html"));
-  if (htmlFiles.length === 0) {
-    throw new Error("No HTML files emitted in portfolio out/");
+  await fs.rm(backupOutDir, { recursive: true, force: true });
+  if (hadExistingOut) {
+    await fs.rename(outDir, backupOutDir);
   }
 
-  const manifestEntries = [];
+  let htmlFiles: string[] = [];
+  let manifestEntries: Array<{ path: string; size: number; sha256: string }> = [];
   let totalBytes = 0;
-  for (const absPath of allOutFiles) {
-    const relPath = path.relative(outDir, absPath).split(path.sep).join("/");
-    const contentBuf = await fs.readFile(absPath);
-    if (absPath.endsWith(".html") || absPath.endsWith(".js") || absPath.endsWith(".txt")) {
-      const text = contentBuf.toString("utf8");
-      for (const pattern of FORBIDDEN_PATTERNS) {
-        if (pattern.test(text)) {
-          throw new Error(`Forbidden internal secret/URI pattern detected in out/${relPath}.`);
-        }
+
+  try {
+    const buildResult = spawnSync(
+      process.platform === "win32" ? "npx.cmd" : "npx",
+      ["next", "build"],
+      {
+        cwd: rootDir,
+        stdio: "inherit",
+        env: process.env,
+      }
+    );
+
+    if (buildResult.status !== 0) {
+      throw new Error(`Portfolio Next.js static build exited with code ${buildResult.status ?? 1}.`);
+    }
+
+    const requiredFiles = [
+      "index.html",
+      "404.html",
+      "sitemap.xml",
+      "robots.txt",
+      "llms.txt",
+      ".htaccess",
+    ];
+    for (const rel of requiredFiles) {
+      const stat = await fs.stat(path.join(outDir, rel));
+      if (!stat.isFile() || stat.size === 0) {
+        throw new Error(`Missing or empty required static artifact: out/${rel}`);
       }
     }
-    const sha256 = crypto.createHash("sha256").update(contentBuf).digest("hex");
-    totalBytes += contentBuf.length;
-    manifestEntries.push({
-      path: relPath,
-      size: contentBuf.length,
-      sha256,
-    });
+
+    const robotsTxt = await fs.readFile(path.join(outDir, "robots.txt"), "utf8");
+    for (const requiredAgent of [
+      "OAI-SearchBot",
+      "Claude-SearchBot",
+      "PerplexityBot",
+      "GPTBot",
+      "ClaudeBot",
+      "Google-Extended",
+    ]) {
+      if (!robotsTxt.includes(requiredAgent)) {
+        throw new Error(`Portfolio robots.txt missing crawler rule for ${requiredAgent}`);
+      }
+    }
+
+    const homeHtml = await fs.readFile(path.join(outDir, "index.html"), "utf8");
+    if (!homeHtml.includes('rel="canonical"')) {
+      throw new Error("Portfolio out/index.html missing canonical link tag.");
+    }
+    if (!homeHtml.includes('"@type":"CollectionPage"') && !homeHtml.includes('"@type": "CollectionPage"')) {
+      throw new Error("Portfolio out/index.html missing CollectionPage JSON-LD.");
+    }
+    if (!homeHtml.includes('"@type":"CreativeWork"') && !homeHtml.includes('"@type": "CreativeWork"')) {
+      throw new Error("Portfolio out/index.html missing CreativeWork JSON-LD.");
+    }
+
+    const allOutFiles = await walkFiles(outDir);
+    htmlFiles = allOutFiles.filter((file) => file.endsWith(".html"));
+    if (htmlFiles.length === 0) {
+      throw new Error("No HTML files emitted in portfolio out/");
+    }
+
+    for (const absPath of allOutFiles) {
+      const relPath = path.relative(outDir, absPath).split(path.sep).join("/");
+      const contentBuf = await fs.readFile(absPath);
+      if (absPath.endsWith(".html") || absPath.endsWith(".js") || absPath.endsWith(".txt")) {
+        const text = contentBuf.toString("utf8");
+        for (const pattern of FORBIDDEN_PATTERNS) {
+          if (pattern.test(text)) {
+            throw new Error(`Forbidden internal secret/URI pattern detected in out/${relPath}.`);
+          }
+        }
+      }
+      const sha256 = crypto.createHash("sha256").update(contentBuf).digest("hex");
+      totalBytes += contentBuf.length;
+      manifestEntries.push({
+        path: relPath,
+        size: contentBuf.length,
+        sha256,
+      });
+    }
+
+    await fs.rm(backupOutDir, { recursive: true, force: true });
+  } catch (err) {
+    await fs.rm(outDir, { recursive: true, force: true });
+    if (hadExistingOut) {
+      await fs.rename(backupOutDir, outDir).catch(() => undefined);
+    }
+    throw err;
   }
 
   const manifestPath = path.join(rootDir, "build-manifest.json");

@@ -192,7 +192,10 @@ function PortfolioAnalyticsComponent({
       "rgba(12, 192, 253, 0.88)",
       "rgba(56, 189, 248, 0.88)",
       "rgba(14, 165, 233, 0.88)",
+      "rgba(56, 189, 248, 0.72)",
       "rgba(2, 132, 199, 0.88)",
+      "rgba(12, 192, 253, 0.72)",
+      "rgba(14, 165, 233, 0.72)",
       "rgba(245, 158, 11, 0.90)",
       "rgba(251, 191, 36, 0.88)",
     ];
@@ -385,7 +388,7 @@ function PortfolioAnalyticsComponent({
                   Brands by Growth Track
                 </h3>
               </div>
-              <div className="relative mt-5 h-72 w-full">
+              <div className="relative mt-5 h-80 w-full">
                 <canvas
                   ref={doughnutCanvasRef}
                   aria-label="Brands by Growth Track doughnut chart"
@@ -447,7 +450,7 @@ function PortfolioAnalyticsComponent({
                   Active Clients per Service
                 </h3>
               </div>
-              <div className="relative mt-5 h-72 w-full">
+              <div className="relative mt-5 h-80 w-full">
                 <canvas
                   ref={serviceCanvasRef}
                   aria-label="Active Clients per Service chart"

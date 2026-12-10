@@ -13,7 +13,10 @@ import { createSlugField } from "@/fields/slug";
 import { createEditorialFields } from "@/fields/editorial";
 import { createSeoField } from "@/fields/seo";
 import { cmsRichTextEditor } from "@/lib/lexical/editor";
-import { createPublishDispatchAfterChangeHook } from "@/lib/publishing/dispatch";
+import {
+  createPublishDispatchAfterChangeHook,
+  createPublishDispatchAfterDeleteHook,
+} from "@/lib/publishing/dispatch";
 import { validateSafeHref } from "@/lib/validation/urls";
 import {
   createEditorialBeforeChangeHook,
@@ -38,7 +41,10 @@ export const PORTFOLIO_SERVICE_OPTIONS = [
   { label: "SEO", value: "SEO" },
   { label: "Web Development", value: "Web Development" },
   { label: "Social Media", value: "Social Media" },
+  { label: "Social Media Management", value: "Social Media Management" },
   { label: "Google Ads", value: "Google Ads" },
+  { label: "Meta Ads", value: "Meta Ads" },
+  { label: "Shopify Development", value: "Shopify Development" },
   { label: "AI Jewellery Shoot", value: "AI Jewellery Shoot" },
   { label: "AI Reels", value: "AI Reels" },
 ] as const;
@@ -145,7 +151,10 @@ export const PortfolioProjects: CollectionConfig = {
       createCollectionAuditAfterChangeHook("Portfolio Project"),
       createPublishDispatchAfterChangeHook("portfolio-projects", "portfolio_publish"),
     ],
-    afterDelete: [createCollectionAuditAfterDeleteHook("Portfolio Project")],
+    afterDelete: [
+      createCollectionAuditAfterDeleteHook("Portfolio Project"),
+      createPublishDispatchAfterDeleteHook("portfolio-projects", "portfolio_publish"),
+    ],
   },
   fields: [
     {

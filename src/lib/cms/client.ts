@@ -28,6 +28,7 @@ export type FetchLike = (
 export interface CmsClientOptions {
   config?: CmsRuntimeConfig;
   fetchFn?: FetchLike;
+  depth?: number;
 }
 
 const servicesListResponseSchema = createCmsPaginatedResponseSchema(cmsServiceSchema);
@@ -368,7 +369,7 @@ export async function fetchPublishedPages(
     "where[editorialStatus][equals]": "published",
     "where[_status][equals]": "published",
     limit: 100,
-    depth: 0,
+    depth: options.depth ?? 0,
   };
 
   const url = buildQueryUrl(config.apiBaseUrl, "pages", params);
@@ -402,7 +403,7 @@ export async function fetchPublishedPageBySlug(
     "where[editorialStatus][equals]": "published",
     "where[_status][equals]": "published",
     limit: 1,
-    depth: 0,
+    depth: options.depth ?? 0,
   };
 
   const url = buildQueryUrl(config.apiBaseUrl, "pages", params);

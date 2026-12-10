@@ -40,8 +40,11 @@ import {
 
 import {
   resolvePreviewMediaUrl,
+  sanitizePreviewHref,
+  type PreviewAeoData,
   type PreviewBlogArticle,
   type PreviewPageBlockByType,
+  type PreviewPageSectionBlock,
   type PreviewServiceCategory,
   type PreviewServiceData,
   type PreviewSiteConfig,
@@ -1942,32 +1945,125 @@ export function PreviewServicesOverviewBlocks({
   );
 }
 
+export function PreviewAeoSummary({
+  aeo,
+  siteOrigin,
+}: {
+  aeo?: PreviewAeoData | null;
+  siteOrigin: string;
+}) {
+  if (!aeo) return null;
+  const hasAnswer = Boolean(aeo.directAnswer?.trim());
+  const hasTakeaways = aeo.keyTakeaways.length > 0;
+  const hasRefs = aeo.references.length > 0;
+  const hasReviewer = Boolean(aeo.reviewedBy?.trim() || aeo.lastVerifiedAt?.trim());
+
+  if (!hasAnswer && !hasTakeaways && !hasRefs && !hasReviewer) {
+    return null;
+  }
+
+  return (
+    <section
+      aria-label="Key Summary & References"
+      className="w-full bg-[#08090B] py-8 sm:py-10 border-b border-border-subtle/40"
+    >
+      <div className="container-fluid max-w-4xl">
+        <LiquidGlassPanel
+          variant="default"
+          className="p-6 sm:p-8 space-y-5 border border-cyan/25"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/[0.08]">
+            <span className="font-mono text-[11px] uppercase tracking-[0.22em] text-cyan font-semibold">
+              {aeo.contentType
+                ? `${aeo.contentType.toUpperCase()} // DIRECT SUMMARY`
+                : "DIRECT SUMMARY"}
+            </span>
+            {hasReviewer ? (
+              <span className="font-mono text-[11px] text-tertiary-text">
+                {[
+                  aeo.reviewedBy ? `Reviewed by ${aeo.reviewedBy}` : null,
+                  aeo.lastVerifiedAt
+                    ? `Verified ${aeo.lastVerifiedAt.slice(0, 10)}`
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+            ) : null}
+          </div>
+
+          {hasAnswer ? (
+            <p className="font-body text-sm sm:text-base text-primary-text/95 leading-relaxed">
+              {aeo.directAnswer}
+            </p>
+          ) : null}
+
+          {hasTakeaways ? (
+            <div className="space-y-2">
+              <span className="font-mono text-[10px] uppercase tracking-widest text-secondary-text block">
+                Key Takeaways
+              </span>
+              <ul className="space-y-1.5">
+                {aeo.keyTakeaways.map((point, idx) => (
+                  <li
+                    key={`${point}-${idx}`}
+                    className="flex items-start gap-2.5 text-xs sm:text-sm text-secondary-text"
+                  >
+                    <CheckCircle2 className="w-4 h-4 text-cyan shrink-0 mt-0.5" />
+                    <span>{point}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          {hasRefs ? (
+            <div className="pt-3 border-t border-white/[0.08] space-y-2">
+              <span className="font-mono text-[10px] uppercase tracking-widest text-tertiary-text block">
+                Sources &amp; References
+              </span>
+              <ul className="flex flex-wrap gap-2">
+                {aeo.references.map((ref, idx) => (
+                  <li key={`${ref.url}-${idx}`}>
+                    <PreviewSiteLink
+                      href={ref.url}
+                      siteOrigin={siteOrigin}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.12] bg-white/[0.03] px-3 py-1 font-mono text-[11px] text-cyan hover:border-cyan/45 transition-colors"
+                    >
+                      <span>{ref.label}</span>
+                      <ArrowUpRight className="w-3 h-3" />
+                    </PreviewSiteLink>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </LiquidGlassPanel>
+      </div>
+    </section>
+  );
+}
+
 export function PreviewStandardBlockRenderer({
   block,
   site,
   siteOrigin,
   cmsOrigin,
+  publishedServices = [],
 }: {
-  block:
-    | PreviewPageBlockByType<"richContent">
-    | PreviewPageBlockByType<"faqSection">
-    | PreviewPageBlockByType<"mediaShowcase">
-    | PreviewPageBlockByType<"featureGrid">
-    | PreviewPageBlockByType<"processSteps">
-    | PreviewPageBlockByType<"principleRows">
-    | PreviewPageBlockByType<"comparisonTable">
-    | PreviewPageBlockByType<"caseShowcase">
-    | PreviewPageBlockByType<"callToAction">
-    | PreviewPageBlockByType<"heroSection">;
+  block: PreviewPageSectionBlock;
   site: PreviewSiteConfig;
   siteOrigin: string;
   cmsOrigin: string;
+  publishedServices?: PreviewServiceData[];
 }) {
   switch (block.blockType) {
-    case "heroSection":
+    case "heroSection": {
+      const desktopImg = resolvePreviewMediaUrl(block.media, cmsOrigin, "");
+      const mobileImg = resolvePreviewMediaUrl(block.mobileMedia, cmsOrigin, "");
       return (
         <section className="w-full bg-[#08090B] py-16 sm:py-24 border-b border-border-subtle/40">
-          <div className="container-fluid space-y-5 max-w-4xl">
+          <div className="container-fluid space-y-6 max-w-5xl">
             {block.eyebrow ? (
               <LiquidGlassBadge variant="cyan" size="sm">
                 <span>{block.eyebrow}</span>
@@ -1977,17 +2073,66 @@ export function PreviewStandardBlockRenderer({
               {block.heading}
             </h1>
             {block.subheading ? (
-              <p className="font-body text-secondary-text text-lg leading-relaxed">
+              <p className="font-body text-secondary-text text-lg leading-relaxed max-w-3xl">
                 {block.subheading}
               </p>
+            ) : null}
+            {block.directAnswer ? (
+              <div className="p-4 rounded-xl border border-cyan/25 bg-cyan/[0.04] text-sm text-primary-text/90 max-w-3xl">
+                {block.directAnswer}
+              </div>
+            ) : null}
+            {(block.primaryCtaLabel || block.secondaryCtaLabel) ? (
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                {block.primaryCtaLabel ? (
+                  <PreviewSiteLink
+                    href={block.primaryCtaHref || "/contact"}
+                    siteOrigin={siteOrigin}
+                  >
+                    <Button variant="primary" size="md">
+                      {block.primaryCtaLabel}
+                    </Button>
+                  </PreviewSiteLink>
+                ) : null}
+                {block.secondaryCtaLabel ? (
+                  <PreviewSiteLink
+                    href={block.secondaryCtaHref || "/services"}
+                    siteOrigin={siteOrigin}
+                  >
+                    <Button variant="secondary" size="md">
+                      {block.secondaryCtaLabel}
+                    </Button>
+                  </PreviewSiteLink>
+                ) : null}
+              </div>
+            ) : null}
+            {(desktopImg || mobileImg) ? (
+              <div className="overflow-hidden rounded-2xl border border-white/[0.08]">
+                <picture>
+                  {mobileImg ? (
+                    <source media="(max-width: 767px)" srcSet={mobileImg} />
+                  ) : null}
+                  <img
+                    src={desktopImg || mobileImg}
+                    alt={block.heading}
+                    className="w-full h-auto max-h-[420px] object-cover"
+                  />
+                </picture>
+              </div>
             ) : null}
           </div>
         </section>
       );
+    }
     case "richContent":
       return (
         <section className="w-full bg-[#08090B] py-12 sm:py-16 border-b border-border-subtle/40">
-          <div className="container-fluid max-w-4xl space-y-6">
+          <div
+            className={cn(
+              "container-fluid space-y-6",
+              block.maxWidth !== "wide" && "max-w-4xl",
+            )}
+          >
             {block.eyebrow ? (
               <span className="font-mono text-xs uppercase tracking-[0.25em] text-cyan block">
                 {block.eyebrow}
@@ -1998,6 +2143,11 @@ export function PreviewStandardBlockRenderer({
                 {block.sectionTitle}
               </h2>
             ) : null}
+            {block.directAnswer ? (
+              <div className="p-4 rounded-xl border border-cyan/25 bg-cyan/[0.04] text-sm text-primary-text/90">
+                {block.directAnswer}
+              </div>
+            ) : null}
             <PreviewLexicalRenderer
               content={block.body}
               cmsOrigin={cmsOrigin}
@@ -2006,13 +2156,534 @@ export function PreviewStandardBlockRenderer({
           </div>
         </section>
       );
+    case "imageTextSection": {
+      const desktopImg = resolvePreviewMediaUrl(
+        block.desktopMedia,
+        cmsOrigin,
+        "",
+      );
+      const mobileImg = resolvePreviewMediaUrl(block.mobileMedia, cmsOrigin, "");
+      const mediaLeft = block.alignment === "image-left";
+      return (
+        <section className="w-full bg-[#08090B] py-12 sm:py-16 border-b border-border-subtle/40">
+          <div className="container-fluid grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+            <div
+              className={cn(
+                "lg:col-span-6 space-y-4",
+                mediaLeft ? "lg:order-2" : "lg:order-1",
+              )}
+            >
+              {block.eyebrow ? (
+                <span className="font-mono text-xs uppercase tracking-[0.25em] text-cyan block">
+                  {block.eyebrow}
+                </span>
+              ) : null}
+              <h2 className="font-display text-2xl sm:text-4xl font-bold text-primary-text">
+                {block.heading}
+              </h2>
+              <PreviewLexicalRenderer
+                content={block.copy}
+                cmsOrigin={cmsOrigin}
+                siteOrigin={siteOrigin}
+              />
+              {block.ctaLabel ? (
+                <div className="pt-2">
+                  <PreviewSiteLink
+                    href={block.ctaHref || "/contact"}
+                    siteOrigin={siteOrigin}
+                  >
+                    <Button
+                      variant="primary"
+                      size="md"
+                      rightIcon={<ArrowUpRight className="w-4 h-4" />}
+                    >
+                      {block.ctaLabel}
+                    </Button>
+                  </PreviewSiteLink>
+                </div>
+              ) : null}
+            </div>
+            {(desktopImg || mobileImg) ? (
+              <div
+                className={cn(
+                  "lg:col-span-6 overflow-hidden rounded-2xl border border-white/[0.10]",
+                  mediaLeft ? "lg:order-1" : "lg:order-2",
+                )}
+              >
+                <picture>
+                  {mobileImg ? (
+                    <source media="(max-width: 767px)" srcSet={mobileImg} />
+                  ) : null}
+                  <img
+                    src={desktopImg || mobileImg}
+                    alt={block.heading}
+                    className="w-full h-auto object-cover"
+                  />
+                </picture>
+              </div>
+            ) : null}
+          </div>
+        </section>
+      );
+    }
+    case "imageGallery": {
+      const colClass =
+        block.columns === "4"
+          ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4"
+          : block.columns === "2"
+            ? "grid-cols-1 md:grid-cols-2"
+            : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3";
+      return (
+        <section className="w-full bg-[#08090B] py-12 sm:py-16 border-b border-border-subtle/40">
+          <div className="container-fluid space-y-6">
+            {block.eyebrow ? (
+              <span className="font-mono text-xs uppercase tracking-[0.25em] text-cyan block">
+                {block.eyebrow}
+              </span>
+            ) : null}
+            {block.heading ? (
+              <h2 className="font-display text-2xl sm:text-4xl font-bold text-primary-text">
+                {block.heading}
+              </h2>
+            ) : null}
+            {block.description ? (
+              <p className="font-body text-secondary-text max-w-2xl text-sm sm:text-base">
+                {block.description}
+              </p>
+            ) : null}
+            <div className={cn("grid gap-6", colClass)}>
+              {(block.items ?? []).map((item, idx) => {
+                const dUrl = resolvePreviewMediaUrl(
+                  item.desktopMedia,
+                  cmsOrigin,
+                  "",
+                );
+                const mUrl = resolvePreviewMediaUrl(
+                  item.mobileMedia,
+                  cmsOrigin,
+                  "",
+                );
+                if (!dUrl && !mUrl) return null;
+                return (
+                  <LiquidGlassPanel
+                    key={`${item.title || "img"}-${idx}`}
+                    variant="default"
+                    className="p-3 space-y-3 overflow-hidden"
+                  >
+                    <div className="aspect-[16/10] w-full overflow-hidden rounded-xl border border-white/[0.08]">
+                      <picture>
+                        {mUrl ? (
+                          <source media="(max-width: 767px)" srcSet={mUrl} />
+                        ) : null}
+                        <img
+                          src={dUrl || mUrl}
+                          alt={item.title || item.caption || "Gallery image"}
+                          className="w-full h-full object-cover"
+                        />
+                      </picture>
+                    </div>
+                    {(item.title || item.caption) ? (
+                      <div className="px-1 space-y-1">
+                        {item.title ? (
+                          <h3 className="font-display text-base font-bold text-primary-text">
+                            {item.title}
+                          </h3>
+                        ) : null}
+                        {item.caption ? (
+                          <p className="font-body text-xs text-secondary-text">
+                            {item.caption}
+                          </p>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </LiquidGlassPanel>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      );
+    }
+    case "servicesShowcase": {
+      const selectedIds = new Set(
+        (block.selectedServices ?? []).map((s) =>
+          typeof s === "string" ? s : String(s.id ?? ""),
+        ),
+      );
+      const items =
+        block.useAllPublishedServices !== false || selectedIds.size === 0
+          ? publishedServices
+          : publishedServices.filter((svc) => selectedIds.has(svc.id));
+      return (
+        <section className="w-full bg-[#08090B] py-12 sm:py-16 border-b border-border-subtle/40">
+          <div className="container-fluid space-y-8">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div className="space-y-3 max-w-2xl">
+                {block.eyebrow ? (
+                  <span className="font-mono text-xs uppercase tracking-[0.25em] text-cyan block">
+                    {block.eyebrow}
+                  </span>
+                ) : null}
+                <h2 className="font-display text-3xl sm:text-4xl font-bold text-primary-text">
+                  {block.heading}
+                </h2>
+                {block.description ? (
+                  <p className="font-body text-secondary-text text-sm sm:text-base">
+                    {block.description}
+                  </p>
+                ) : null}
+              </div>
+              {block.ctaLabel ? (
+                <PreviewSiteLink
+                  href={block.ctaHref || "/services"}
+                  siteOrigin={siteOrigin}
+                  className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-cyan"
+                >
+                  <span>{block.ctaLabel}</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </PreviewSiteLink>
+              ) : null}
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {items.map((svc, idx) => (
+                <LiquidGlassPanel
+                  key={svc.id}
+                  variant="interactive"
+                  className="p-6 flex flex-col justify-between space-y-4"
+                >
+                  <div className="space-y-2">
+                    <span className="font-mono text-xs text-cyan font-bold">
+                      {svc.serviceNumber || String(idx + 1).padStart(2, "0")} ·{" "}
+                      {svc.category}
+                    </span>
+                    <h3 className="font-display text-xl font-bold text-primary-text">
+                      {svc.title}
+                    </h3>
+                    <p className="font-body text-xs sm:text-sm text-secondary-text">
+                      {svc.positioningStatement}
+                    </p>
+                  </div>
+                  <PreviewSiteLink
+                    href={`/services/${svc.slug}`}
+                    siteOrigin={siteOrigin}
+                    className="inline-flex items-center gap-1.5 font-mono text-xs text-cyan"
+                  >
+                    <span>Explore Service</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </PreviewSiteLink>
+                </LiquidGlassPanel>
+              ))}
+            </div>
+          </div>
+        </section>
+      );
+    }
+    case "statisticsSection":
+      return (
+        <section className="w-full bg-[#08090B] py-12 sm:py-16 border-b border-border-subtle/40">
+          <div className="container-fluid space-y-8">
+            {block.eyebrow ? (
+              <span className="font-mono text-xs uppercase tracking-[0.25em] text-cyan block">
+                {block.eyebrow}
+              </span>
+            ) : null}
+            {block.heading ? (
+              <h2 className="font-display text-3xl sm:text-4xl font-bold text-primary-text">
+                {block.heading}
+              </h2>
+            ) : null}
+            {block.description ? (
+              <p className="font-body text-secondary-text max-w-2xl text-sm sm:text-base">
+                {block.description}
+              </p>
+            ) : null}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+              {(block.metrics ?? []).map((m, idx) => (
+                <LiquidGlassPanel
+                  key={`${m.label}-${idx}`}
+                  variant="default"
+                  className="p-6 space-y-2"
+                >
+                  <div className="font-display text-3xl sm:text-4xl font-bold text-cyan">
+                    {m.value}
+                  </div>
+                  <div className="font-display text-base font-semibold text-primary-text">
+                    {m.label}
+                  </div>
+                  {m.context ? (
+                    <p className="font-body text-xs text-secondary-text">
+                      {m.context}
+                    </p>
+                  ) : null}
+                  {m.sourceNote ? (
+                    <p className="font-mono text-[10px] text-tertiary-text pt-1 border-t border-white/[0.06]">
+                      {m.sourceNote}
+                    </p>
+                  ) : null}
+                </LiquidGlassPanel>
+              ))}
+            </div>
+          </div>
+        </section>
+      );
+    case "testimonialsSection": {
+      const verifiedItems = (block.items ?? []).filter(
+        (t) => t.verifiedPermission === true,
+      );
+      if (verifiedItems.length === 0) return null;
+      return (
+        <section className="w-full bg-[#08090B] py-12 sm:py-16 border-b border-border-subtle/40">
+          <div className="container-fluid space-y-8">
+            {block.eyebrow ? (
+              <span className="font-mono text-xs uppercase tracking-[0.25em] text-cyan block">
+                {block.eyebrow}
+              </span>
+            ) : null}
+            {block.heading ? (
+              <h2 className="font-display text-3xl sm:text-4xl font-bold text-primary-text">
+                {block.heading}
+              </h2>
+            ) : null}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {verifiedItems.map((t, idx) => (
+                <LiquidGlassPanel
+                  key={`${t.authorName}-${idx}`}
+                  variant="default"
+                  className="p-6 flex flex-col justify-between space-y-4"
+                >
+                  <p className="font-body text-sm text-primary-text/95 leading-relaxed">
+                    “{t.quote}”
+                  </p>
+                  <div className="pt-3 border-t border-white/[0.08]">
+                    <div className="font-display text-sm font-bold text-primary-text">
+                      {t.authorName}
+                    </div>
+                    {(t.authorRole || t.company) ? (
+                      <div className="font-mono text-[11px] text-cyan">
+                        {[t.authorRole, t.company].filter(Boolean).join(" · ")}
+                      </div>
+                    ) : null}
+                  </div>
+                </LiquidGlassPanel>
+              ))}
+            </div>
+          </div>
+        </section>
+      );
+    }
+    case "pricingSection":
+      return (
+        <section className="w-full bg-[#08090B] py-12 sm:py-16 border-b border-border-subtle/40">
+          <div className="container-fluid space-y-8">
+            {block.eyebrow ? (
+              <span className="font-mono text-xs uppercase tracking-[0.25em] text-cyan block">
+                {block.eyebrow}
+              </span>
+            ) : null}
+            <h2 className="font-display text-3xl sm:text-4xl font-bold text-primary-text">
+              {block.heading}
+            </h2>
+            {block.description ? (
+              <p className="font-body text-secondary-text max-w-2xl text-sm sm:text-base">
+                {block.description}
+              </p>
+            ) : null}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {(block.tiers ?? []).map((tier, idx) => (
+                <LiquidGlassPanel
+                  key={`${tier.name}-${idx}`}
+                  variant={tier.highlighted ? "premium" : "default"}
+                  className={cn(
+                    "p-6 sm:p-8 flex flex-col justify-between space-y-6",
+                    tier.highlighted && "border-cyan/45",
+                  )}
+                >
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="font-display text-xl font-bold text-primary-text">
+                        {tier.name}
+                      </h3>
+                      {tier.badge ? (
+                        <Badge variant="cyan">{tier.badge}</Badge>
+                      ) : null}
+                    </div>
+                    <div>
+                      <div className="font-display text-2xl sm:text-3xl font-bold text-cyan">
+                        {tier.priceLabel}
+                      </div>
+                      {tier.billingPeriod ? (
+                        <div className="font-mono text-xs text-tertiary-text">
+                          {tier.billingPeriod}
+                        </div>
+                      ) : null}
+                    </div>
+                    {tier.description ? (
+                      <p className="font-body text-sm text-secondary-text">
+                        {tier.description}
+                      </p>
+                    ) : null}
+                    {tier.features && tier.features.length > 0 ? (
+                      <ul className="space-y-2 pt-3 border-t border-white/[0.08]">
+                        {tier.features.map((f, fIdx) => (
+                          <li
+                            key={`${f.label}-${fIdx}`}
+                            className="flex items-start gap-2 text-xs sm:text-sm text-secondary-text"
+                          >
+                            <Check className="w-4 h-4 text-cyan shrink-0 mt-0.5" />
+                            <span>{f.label}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </div>
+                  {tier.ctaLabel ? (
+                    <PreviewSiteLink
+                      href={tier.ctaHref || "/contact"}
+                      siteOrigin={siteOrigin}
+                    >
+                      <Button
+                        variant={tier.highlighted ? "primary" : "secondary"}
+                        size="md"
+                        className="w-full"
+                      >
+                        {tier.ctaLabel}
+                      </Button>
+                    </PreviewSiteLink>
+                  ) : null}
+                </LiquidGlassPanel>
+              ))}
+            </div>
+          </div>
+        </section>
+      );
+    case "logoShowcase":
+      return (
+        <section className="w-full bg-[#08090B] py-12 sm:py-16 border-b border-border-subtle/40">
+          <div className="container-fluid space-y-6">
+            {block.eyebrow ? (
+              <span className="font-mono text-xs uppercase tracking-[0.25em] text-cyan block">
+                {block.eyebrow}
+              </span>
+            ) : null}
+            {block.heading ? (
+              <h2 className="font-display text-2xl sm:text-3xl font-bold text-primary-text">
+                {block.heading}
+              </h2>
+            ) : null}
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+              {(block.logos ?? []).map((entry, idx) => {
+                const logoUrl = resolvePreviewMediaUrl(entry.logo, cmsOrigin, "");
+                if (!logoUrl) return null;
+                return (
+                  <LiquidGlassPanel
+                    key={`${entry.name}-${idx}`}
+                    variant="default"
+                    className="p-4 flex flex-col items-center justify-center text-center gap-2"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={logoUrl}
+                      alt={entry.name}
+                      className="h-12 w-auto object-contain"
+                    />
+                    <span className="font-mono text-[11px] text-secondary-text truncate max-w-full">
+                      {entry.name}
+                    </span>
+                  </LiquidGlassPanel>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      );
+    case "videoSection": {
+      const desktopPoster = resolvePreviewMediaUrl(
+        block.posterDesktop,
+        cmsOrigin,
+        "",
+      );
+      const mobilePoster = resolvePreviewMediaUrl(
+        block.posterMobile,
+        cmsOrigin,
+        "",
+      );
+      const safeVideoUrl = sanitizePreviewHref(block.externalVideoUrl);
+      return (
+        <section className="w-full bg-[#08090B] py-12 sm:py-16 border-b border-border-subtle/40">
+          <div className="container-fluid max-w-5xl space-y-6">
+            {block.eyebrow ? (
+              <span className="font-mono text-xs uppercase tracking-[0.25em] text-cyan block">
+                {block.eyebrow}
+              </span>
+            ) : null}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="font-display text-2xl sm:text-4xl font-bold text-primary-text">
+                {block.heading}
+              </h2>
+              {block.durationLabel ? (
+                <span className="font-mono text-xs text-cyan border border-cyan/30 px-2.5 py-1 rounded-full">
+                  {block.durationLabel}
+                </span>
+              ) : null}
+            </div>
+            {block.description ? (
+              <p className="font-body text-sm sm:text-base text-secondary-text">
+                {block.description}
+              </p>
+            ) : null}
+            {(desktopPoster || mobilePoster) ? (
+              <div className="overflow-hidden rounded-2xl border border-white/[0.10] relative">
+                <picture>
+                  {mobilePoster ? (
+                    <source media="(max-width: 767px)" srcSet={mobilePoster} />
+                  ) : null}
+                  <img
+                    src={desktopPoster || mobilePoster}
+                    alt={block.heading}
+                    className="w-full h-auto max-h-[460px] object-cover"
+                  />
+                </picture>
+              </div>
+            ) : null}
+            {safeVideoUrl ? (
+              <div>
+                <a
+                  href={safeVideoUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-cyan hover:underline"
+                >
+                  <span>Open Video Source</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </a>
+              </div>
+            ) : null}
+            {block.transcriptSummary ? (
+              <div className="p-4 rounded-xl border border-white/[0.08] bg-surface/50 text-xs sm:text-sm text-secondary-text">
+                {block.transcriptSummary}
+              </div>
+            ) : null}
+          </div>
+        </section>
+      );
+    }
     case "faqSection":
       return (
         <section className="w-full bg-[#08090B] py-12 sm:py-16 border-b border-border-subtle/40">
           <div className="container-fluid max-w-4xl space-y-6">
+            {block.eyebrow ? (
+              <span className="font-mono text-xs uppercase tracking-[0.25em] text-cyan block">
+                {block.eyebrow}
+              </span>
+            ) : null}
             <h2 className="font-display text-2xl sm:text-4xl font-bold text-primary-text">
               {block.sectionTitle || "Frequently Asked Questions"}
             </h2>
+            {block.description ? (
+              <p className="font-body text-sm sm:text-base text-secondary-text">
+                {block.description}
+              </p>
+            ) : null}
             <div className="space-y-3">
               {(block.faqs ?? []).map((faq, idx) => (
                 <LiquidGlassPanel
@@ -2167,6 +2838,34 @@ export function PreviewStandardBlockRenderer({
             </div>
           </div>
         </section>
+      );
+    case "newsletterSection":
+      return (
+        <section className="w-full bg-[#08090B] py-12 sm:py-16 border-b border-border-subtle/40">
+          <div className="container-fluid max-w-3xl text-center space-y-4">
+            {block.badgeText ? (
+              <LiquidGlassBadge variant="cyan" size="sm">
+                <span>{block.badgeText}</span>
+              </LiquidGlassBadge>
+            ) : null}
+            <h2 className="font-display text-2xl sm:text-4xl font-bold text-primary-text">
+              {block.heading}
+            </h2>
+            {block.description ? (
+              <p className="font-body text-sm sm:text-base text-secondary-text">
+                {block.description}
+              </p>
+            ) : null}
+          </div>
+        </section>
+      );
+    case "contactFormSection":
+      return (
+        <PreviewContactBlocks
+          contactFormSection={block}
+          site={site}
+          siteOrigin={siteOrigin}
+        />
       );
     default:
       return null;

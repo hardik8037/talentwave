@@ -145,71 +145,112 @@ export const Footer: React.FC<FooterProps> = ({
             </div>
           </div>
 
-          {/* Col 2: Core Agency Navigation (2 Cols) */}
-          <div className="lg:col-span-2 space-y-4">
-            <span className="font-mono text-xs text-cyan uppercase tracking-wider block border-b border-white/[0.08] pb-2 font-semibold">
-              01 / Agency
-            </span>
-            <ul className="space-y-3">
-              {FOOTER_NAVIGATION.company.map((item) => (
-                <li key={item.href}>
-                  {"external" in item && item.external ? (
-                    <a
-                      href={item.href}
-                      className="font-body text-xs sm:text-[13px] text-secondary-text hover:text-primary-text transition-colors"
-                    >
-                      {item.label}
-                    </a>
-                  ) : (
-                    <Link
-                      href={item.href}
-                      className="font-body text-xs sm:text-[13px] text-secondary-text hover:text-primary-text transition-colors"
-                    >
-                      {item.label}
-                    </Link>
-                  )}
-                </li>
+          {site?.navigation?.footerColumns && site.navigation.footerColumns.length > 0 ? (
+            <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-10 lg:gap-8">
+              {site.navigation.footerColumns.map((column, idx) => (
+                <div key={`${column.heading}-${idx}`} className="space-y-4">
+                  <span className="font-mono text-xs text-cyan uppercase tracking-wider block border-b border-white/[0.08] pb-2 font-semibold">
+                    {/^\d{2}\s*\//.test(column.heading)
+                      ? column.heading
+                      : `0${idx + 1} / ${column.heading}`}
+                  </span>
+                  <ul className="space-y-3">
+                    {column.links.map((item) => (
+                      <li key={`${item.label}-${item.href}`}>
+                        {item.external ? (
+                          <a
+                            href={item.href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-body text-xs sm:text-[13px] text-secondary-text hover:text-primary-text transition-colors"
+                          >
+                            {item.label}
+                          </a>
+                        ) : (
+                          <Link
+                            href={item.href}
+                            className="font-body text-xs sm:text-[13px] text-secondary-text hover:text-primary-text transition-colors"
+                          >
+                            {item.label}
+                          </Link>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               ))}
-            </ul>
-          </div>
+            </div>
+          ) : (
+            <>
+              {/* Col 2: Core Agency Navigation (2 Cols) */}
+              <div className="lg:col-span-2 space-y-4">
+                <span className="font-mono text-xs text-cyan uppercase tracking-wider block border-b border-white/[0.08] pb-2 font-semibold">
+                  01 / Agency
+                </span>
+                <ul className="space-y-3">
+                  {FOOTER_NAVIGATION.company.map((item) => (
+                    <li key={item.href}>
+                      {"external" in item && item.external ? (
+                        <a
+                          href={item.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-body text-xs sm:text-[13px] text-secondary-text hover:text-primary-text transition-colors"
+                        >
+                          {item.label}
+                        </a>
+                      ) : (
+                        <Link
+                          href={item.href}
+                          className="font-body text-xs sm:text-[13px] text-secondary-text hover:text-primary-text transition-colors"
+                        >
+                          {item.label}
+                        </Link>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
 
-          {/* Col 3: Practice: Growth & Performance (2 Cols or 3 Cols) */}
-          <div className="lg:col-span-2 space-y-4">
-            <span className="font-mono text-xs text-cyan uppercase tracking-wider block border-b border-white/[0.08] pb-2 font-semibold">
-              02 / Growth
-            </span>
-            <ul className="space-y-3">
-              {growthItems.map((item) => (
-                <li key={item.href}>
-                  <Link
-                    href={item.href}
-                    className="font-body text-xs sm:text-[13px] text-secondary-text hover:text-primary-text transition-colors"
-                  >
-                    {item.title}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
+              {/* Col 3: Practice: Growth & Performance (2 Cols) */}
+              <div className="lg:col-span-2 space-y-4">
+                <span className="font-mono text-xs text-cyan uppercase tracking-wider block border-b border-white/[0.08] pb-2 font-semibold">
+                  02 / Growth
+                </span>
+                <ul className="space-y-3">
+                  {growthItems.map((item) => (
+                    <li key={item.href}>
+                      <Link
+                        href={item.href}
+                        className="font-body text-xs sm:text-[13px] text-secondary-text hover:text-primary-text transition-colors"
+                      >
+                        {item.title}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
 
-          {/* Col 4: Practice: Creative & Automation (3 Cols) */}
-          <div className="lg:col-span-3 space-y-4">
-            <span className="font-mono text-xs text-cyan uppercase tracking-wider block border-b border-white/[0.08] pb-2 font-semibold">
-              03 / Creative & Tech
-            </span>
-            <ul className="space-y-3">
-              {creativeAndTechItems.map((item) => (
-                <li key={item.href}>
-                  <Link
-                    href={item.href}
-                    className="font-body text-xs sm:text-[13px] text-secondary-text hover:text-primary-text transition-colors"
-                  >
-                    {item.title}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
+              {/* Col 4: Practice: Creative & Automation (3 Cols) */}
+              <div className="lg:col-span-3 space-y-4">
+                <span className="font-mono text-xs text-cyan uppercase tracking-wider block border-b border-white/[0.08] pb-2 font-semibold">
+                  03 / Creative & Tech
+                </span>
+                <ul className="space-y-3">
+                  {creativeAndTechItems.map((item) => (
+                    <li key={item.href}>
+                      <Link
+                        href={item.href}
+                        className="font-body text-xs sm:text-[13px] text-secondary-text hover:text-primary-text transition-colors"
+                      >
+                        {item.title}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </>
+          )}
         </div>
 
 

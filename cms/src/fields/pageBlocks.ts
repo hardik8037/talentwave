@@ -1,6 +1,6 @@
 import type { Block } from "payload";
 import { cmsRichTextEditor } from "@/lib/lexical/editor";
-import { validateSafeHref } from "@/lib/validation/urls";
+import { validateSafeEmbedUrl, validateSafeHref } from "@/lib/validation/urls";
 
 export const HeroSectionBlock: Block = {
   slug: "heroSection",
@@ -152,9 +152,36 @@ export const HeroSectionBlock: Block = {
       ],
     },
     {
-      name: "media",
-      type: "upload",
-      relationTo: "media",
+      type: "row",
+      fields: [
+        {
+          name: "media",
+          label: "Desktop Image / Visual",
+          type: "upload",
+          relationTo: "media",
+          admin: { width: "50%" },
+        },
+        {
+          name: "mobileMedia",
+          label: "Mobile Image Override (Optional)",
+          type: "upload",
+          relationTo: "media",
+          admin: {
+            width: "50%",
+            description: "Optional responsive artwork tailored for narrow mobile viewports.",
+          },
+        },
+      ],
+    },
+    {
+      name: "directAnswer",
+      label: "Hero Direct Answer Callout (Optional)",
+      type: "textarea",
+      maxLength: 420,
+      admin: {
+        description:
+          "Optional concise summary block rendered cleanly beneath the subheading for AEO clarity.",
+      },
     },
   ],
 };
@@ -173,14 +200,25 @@ export const RichContentBlock: Block = {
           name: "eyebrow",
           type: "text",
           maxLength: 80,
-          admin: { width: "50%" },
+          admin: { width: "35%" },
         },
         {
           name: "sectionTag",
           label: "Section Index Tag",
           type: "text",
           maxLength: 60,
-          admin: { width: "50%" },
+          admin: { width: "35%" },
+        },
+        {
+          name: "maxWidth",
+          label: "Reading Width",
+          type: "select",
+          defaultValue: "narrow",
+          options: [
+            { label: "Editorial Column (max-w-4xl)", value: "narrow" },
+            { label: "Wide Container (container-fluid)", value: "wide" },
+          ],
+          admin: { width: "30%" },
         },
       ],
     },
@@ -188,6 +226,12 @@ export const RichContentBlock: Block = {
       name: "sectionTitle",
       type: "text",
       maxLength: 140,
+    },
+    {
+      name: "directAnswer",
+      label: "Direct Answer Summary Callout (Optional)",
+      type: "textarea",
+      maxLength: 500,
     },
     {
       name: "body",
@@ -853,10 +897,33 @@ export const FaqSectionBlock: Block = {
   },
   fields: [
     {
-      name: "sectionTitle",
-      type: "text",
-      defaultValue: "Frequently Asked Questions",
-      maxLength: 140,
+      type: "row",
+      fields: [
+        {
+          name: "eyebrow",
+          type: "text",
+          maxLength: 80,
+          admin: { width: "45%" },
+        },
+        {
+          name: "sectionTitle",
+          type: "text",
+          defaultValue: "Frequently Asked Questions",
+          maxLength: 140,
+          admin: { width: "55%" },
+        },
+      ],
+    },
+    {
+      name: "description",
+      type: "textarea",
+      maxLength: 360,
+    },
+    {
+      name: "emitFaqSchema",
+      label: "Emit FAQPage JSON-LD Structured Data",
+      type: "checkbox",
+      defaultValue: true,
     },
     {
       name: "faqs",
@@ -1169,15 +1236,789 @@ export const ContactFormSectionBlock: Block = {
   ],
 };
 
+export const ImageTextSectionBlock: Block = {
+  slug: "imageTextSection",
+  labels: {
+    singular: "Image & Text Section",
+    plural: "Image & Text Sections",
+  },
+  fields: [
+    {
+      type: "row",
+      fields: [
+        {
+          name: "eyebrow",
+          type: "text",
+          maxLength: 80,
+          admin: { width: "35%" },
+        },
+        {
+          name: "sectionTag",
+          label: "Section Index Tag",
+          type: "text",
+          maxLength: 60,
+          admin: { width: "35%" },
+        },
+        {
+          name: "alignment",
+          label: "Visual Alignment",
+          type: "select",
+          defaultValue: "image-right",
+          options: [
+            { label: "Visual Right / Copy Left", value: "image-right" },
+            { label: "Visual Left / Copy Right", value: "image-left" },
+          ],
+          admin: { width: "30%" },
+        },
+      ],
+    },
+    {
+      type: "row",
+      fields: [
+        {
+          name: "heading",
+          type: "text",
+          required: true,
+          maxLength: 160,
+          admin: { width: "65%" },
+        },
+        {
+          name: "highlightedPhrase",
+          type: "text",
+          maxLength: 80,
+          admin: { width: "35%" },
+        },
+      ],
+    },
+    {
+      name: "copy",
+      label: "Section Copy",
+      type: "richText",
+      required: true,
+      editor: cmsRichTextEditor,
+    },
+    {
+      type: "row",
+      fields: [
+        {
+          name: "desktopMedia",
+          label: "Desktop Image",
+          type: "upload",
+          relationTo: "media",
+          required: true,
+          admin: { width: "50%" },
+        },
+        {
+          name: "mobileMedia",
+          label: "Mobile Image Override (Optional)",
+          type: "upload",
+          relationTo: "media",
+          admin: { width: "50%" },
+        },
+      ],
+    },
+    {
+      type: "row",
+      fields: [
+        {
+          name: "ctaLabel",
+          type: "text",
+          maxLength: 50,
+          admin: { width: "50%" },
+        },
+        {
+          name: "ctaHref",
+          type: "text",
+          validate: validateSafeHref,
+          admin: { width: "50%" },
+        },
+      ],
+    },
+  ],
+};
+
+export const ImageGalleryBlock: Block = {
+  slug: "imageGallery",
+  labels: {
+    singular: "Image Gallery",
+    plural: "Image Galleries",
+  },
+  fields: [
+    {
+      type: "row",
+      fields: [
+        {
+          name: "eyebrow",
+          type: "text",
+          maxLength: 80,
+          admin: { width: "35%" },
+        },
+        {
+          name: "sectionTag",
+          type: "text",
+          maxLength: 60,
+          admin: { width: "35%" },
+        },
+        {
+          name: "columns",
+          type: "select",
+          defaultValue: "3",
+          options: [
+            { label: "2 Columns", value: "2" },
+            { label: "3 Columns", value: "3" },
+            { label: "4 Columns", value: "4" },
+          ],
+          admin: { width: "30%" },
+        },
+      ],
+    },
+    {
+      name: "heading",
+      type: "text",
+      maxLength: 160,
+    },
+    {
+      name: "description",
+      type: "textarea",
+      maxLength: 360,
+    },
+    {
+      name: "items",
+      type: "array",
+      minRows: 1,
+      maxRows: 16,
+      fields: [
+        {
+          name: "title",
+          type: "text",
+          maxLength: 100,
+        },
+        {
+          name: "caption",
+          type: "textarea",
+          maxLength: 260,
+        },
+        {
+          type: "row",
+          fields: [
+            {
+              name: "desktopMedia",
+              label: "Desktop Image",
+              type: "upload",
+              relationTo: "media",
+              required: true,
+              admin: { width: "50%" },
+            },
+            {
+              name: "mobileMedia",
+              label: "Mobile Image (Optional)",
+              type: "upload",
+              relationTo: "media",
+              admin: { width: "50%" },
+            },
+          ],
+        },
+        {
+          name: "href",
+          label: "Optional Link URL",
+          type: "text",
+          validate: validateSafeHref,
+        },
+      ],
+    },
+  ],
+};
+
+export const ServicesShowcaseBlock: Block = {
+  slug: "servicesShowcase",
+  labels: {
+    singular: "Services Grid Showcase",
+    plural: "Services Grid Showcases",
+  },
+  fields: [
+    {
+      type: "row",
+      fields: [
+        {
+          name: "eyebrow",
+          type: "text",
+          maxLength: 80,
+          admin: { width: "35%" },
+        },
+        {
+          name: "sectionTag",
+          type: "text",
+          maxLength: 60,
+          admin: { width: "35%" },
+        },
+        {
+          name: "layoutVariant",
+          label: "Layout Style",
+          type: "select",
+          defaultValue: "cards-grid",
+          options: [
+            { label: "Compact Practice Cards Grid", value: "cards-grid" },
+            { label: "Pillar Categories Directory", value: "pillars-directory" },
+          ],
+          admin: { width: "30%" },
+        },
+      ],
+    },
+    {
+      type: "row",
+      fields: [
+        {
+          name: "heading",
+          type: "text",
+          required: true,
+          maxLength: 160,
+          admin: { width: "65%" },
+        },
+        {
+          name: "highlightedPhrase",
+          type: "text",
+          maxLength: 80,
+          admin: { width: "35%" },
+        },
+      ],
+    },
+    {
+      name: "description",
+      type: "textarea",
+      maxLength: 360,
+    },
+    {
+      name: "useAllPublishedServices",
+      label: "Include All Published CMS Services Automatically",
+      type: "checkbox",
+      defaultValue: true,
+    },
+    {
+      name: "selectedServices",
+      label: "Or Curate Specific Published Services",
+      type: "relationship",
+      relationTo: "services",
+      hasMany: true,
+      maxDepth: 1,
+      admin: {
+        condition: (_, siblingData) => siblingData?.useAllPublishedServices === false,
+      },
+    },
+    {
+      type: "row",
+      fields: [
+        {
+          name: "ctaLabel",
+          type: "text",
+          maxLength: 50,
+          admin: { width: "50%" },
+        },
+        {
+          name: "ctaHref",
+          type: "text",
+          validate: validateSafeHref,
+          admin: { width: "50%" },
+        },
+      ],
+    },
+  ],
+};
+
+export const StatisticsSectionBlock: Block = {
+  slug: "statisticsSection",
+  labels: {
+    singular: "Statistics / Proof Metrics",
+    plural: "Statistics / Proof Metrics",
+  },
+  fields: [
+    {
+      type: "row",
+      fields: [
+        {
+          name: "eyebrow",
+          type: "text",
+          maxLength: 80,
+          admin: { width: "50%" },
+        },
+        {
+          name: "sectionTag",
+          type: "text",
+          maxLength: 60,
+          admin: { width: "50%" },
+        },
+      ],
+    },
+    {
+      name: "heading",
+      type: "text",
+      maxLength: 160,
+    },
+    {
+      name: "description",
+      type: "textarea",
+      maxLength: 360,
+    },
+    {
+      name: "metrics",
+      type: "array",
+      minRows: 1,
+      maxRows: 8,
+      fields: [
+        {
+          type: "row",
+          fields: [
+            {
+              name: "value",
+              label: "Metric Value",
+              type: "text",
+              required: true,
+              maxLength: 30,
+              admin: { width: "35%" },
+            },
+            {
+              name: "label",
+              label: "Metric Label",
+              type: "text",
+              required: true,
+              maxLength: 80,
+              admin: { width: "65%" },
+            },
+          ],
+        },
+        {
+          name: "context",
+          label: "Scope / Context Note",
+          type: "text",
+          maxLength: 160,
+        },
+        {
+          name: "sourceNote",
+          label: "Verification Methodology / Timeframe",
+          type: "text",
+          maxLength: 180,
+          admin: {
+            description:
+              "Only publish factual metrics backed by verifiable scope or timeframe notes.",
+          },
+        },
+      ],
+    },
+  ],
+};
+
+export const TestimonialsSectionBlock: Block = {
+  slug: "testimonialsSection",
+  labels: {
+    singular: "Testimonials Section",
+    plural: "Testimonials Sections",
+  },
+  fields: [
+    {
+      type: "row",
+      fields: [
+        {
+          name: "eyebrow",
+          type: "text",
+          maxLength: 80,
+          admin: { width: "50%" },
+        },
+        {
+          name: "sectionTag",
+          type: "text",
+          maxLength: 60,
+          admin: { width: "50%" },
+        },
+      ],
+    },
+    {
+      name: "heading",
+      type: "text",
+      maxLength: 160,
+    },
+    {
+      name: "description",
+      type: "textarea",
+      maxLength: 360,
+    },
+    {
+      name: "items",
+      label: "Verified Client Testimonials",
+      type: "array",
+      maxRows: 12,
+      fields: [
+        {
+          name: "quote",
+          type: "textarea",
+          required: true,
+          maxLength: 600,
+        },
+        {
+          type: "row",
+          fields: [
+            {
+              name: "authorName",
+              type: "text",
+              required: true,
+              maxLength: 100,
+              admin: { width: "34%" },
+            },
+            {
+              name: "authorRole",
+              type: "text",
+              maxLength: 100,
+              admin: { width: "33%" },
+            },
+            {
+              name: "company",
+              type: "text",
+              maxLength: 100,
+              admin: { width: "33%" },
+            },
+          ],
+        },
+        {
+          name: "verifiedPermission",
+          label: "Verified Client Publication Permission",
+          type: "checkbox",
+          defaultValue: false,
+          admin: {
+            description:
+              "Unverified testimonials are never rendered publicly to enforce content integrity.",
+          },
+        },
+      ],
+    },
+  ],
+};
+
+export const PricingSectionBlock: Block = {
+  slug: "pricingSection",
+  labels: {
+    singular: "Pricing / Engagement Models",
+    plural: "Pricing / Engagement Models",
+  },
+  fields: [
+    {
+      type: "row",
+      fields: [
+        {
+          name: "eyebrow",
+          type: "text",
+          maxLength: 80,
+          admin: { width: "50%" },
+        },
+        {
+          name: "sectionTag",
+          type: "text",
+          maxLength: 60,
+          admin: { width: "50%" },
+        },
+      ],
+    },
+    {
+      type: "row",
+      fields: [
+        {
+          name: "heading",
+          type: "text",
+          required: true,
+          maxLength: 160,
+          admin: { width: "65%" },
+        },
+        {
+          name: "highlightedPhrase",
+          type: "text",
+          maxLength: 80,
+          admin: { width: "35%" },
+        },
+      ],
+    },
+    {
+      name: "description",
+      type: "textarea",
+      maxLength: 360,
+    },
+    {
+      name: "tiers",
+      type: "array",
+      minRows: 1,
+      maxRows: 6,
+      fields: [
+        {
+          type: "row",
+          fields: [
+            {
+              name: "name",
+              type: "text",
+              required: true,
+              maxLength: 80,
+              admin: { width: "45%" },
+            },
+            {
+              name: "badge",
+              type: "text",
+              maxLength: 40,
+              admin: { width: "30%" },
+            },
+            {
+              name: "highlighted",
+              label: "Featured Tier",
+              type: "checkbox",
+              defaultValue: false,
+              admin: { width: "25%" },
+            },
+          ],
+        },
+        {
+          type: "row",
+          fields: [
+            {
+              name: "priceLabel",
+              label: "Pricing / Scope Label",
+              type: "text",
+              required: true,
+              maxLength: 60,
+              admin: { width: "50%" },
+            },
+            {
+              name: "billingPeriod",
+              label: "Cadence / Model",
+              type: "text",
+              maxLength: 50,
+              admin: { width: "50%" },
+            },
+          ],
+        },
+        {
+          name: "description",
+          type: "textarea",
+          maxLength: 320,
+        },
+        {
+          name: "features",
+          type: "array",
+          maxRows: 12,
+          fields: [
+            {
+              name: "label",
+              type: "text",
+              required: true,
+              maxLength: 140,
+            },
+          ],
+        },
+        {
+          type: "row",
+          fields: [
+            {
+              name: "ctaLabel",
+              type: "text",
+              maxLength: 50,
+              admin: { width: "50%" },
+            },
+            {
+              name: "ctaHref",
+              type: "text",
+              validate: validateSafeHref,
+              admin: { width: "50%" },
+            },
+          ],
+        },
+      ],
+    },
+  ],
+};
+
+export const LogoShowcaseBlock: Block = {
+  slug: "logoShowcase",
+  labels: {
+    singular: "Logo / Client Showcase",
+    plural: "Logo / Client Showcases",
+  },
+  fields: [
+    {
+      type: "row",
+      fields: [
+        {
+          name: "eyebrow",
+          type: "text",
+          maxLength: 80,
+          admin: { width: "50%" },
+        },
+        {
+          name: "sectionTag",
+          type: "text",
+          maxLength: 60,
+          admin: { width: "50%" },
+        },
+      ],
+    },
+    {
+      name: "heading",
+      type: "text",
+      maxLength: 140,
+    },
+    {
+      name: "description",
+      type: "textarea",
+      maxLength: 320,
+    },
+    {
+      name: "logos",
+      label: "Verified Client / Partner Logos",
+      type: "array",
+      minRows: 1,
+      maxRows: 20,
+      fields: [
+        {
+          type: "row",
+          fields: [
+            {
+              name: "name",
+              type: "text",
+              required: true,
+              maxLength: 100,
+              admin: { width: "45%" },
+            },
+            {
+              name: "categoryTag",
+              type: "text",
+              maxLength: 60,
+              admin: { width: "25%" },
+            },
+            {
+              name: "href",
+              type: "text",
+              validate: validateSafeHref,
+              admin: { width: "30%" },
+            },
+          ],
+        },
+        {
+          name: "logo",
+          label: "Logo Asset",
+          type: "upload",
+          relationTo: "media",
+          required: true,
+        },
+      ],
+    },
+  ],
+};
+
+export const VideoSectionBlock: Block = {
+  slug: "videoSection",
+  labels: {
+    singular: "Video Section",
+    plural: "Video Sections",
+  },
+  fields: [
+    {
+      type: "row",
+      fields: [
+        {
+          name: "eyebrow",
+          type: "text",
+          maxLength: 80,
+          admin: { width: "50%" },
+        },
+        {
+          name: "sectionTag",
+          type: "text",
+          maxLength: 60,
+          admin: { width: "50%" },
+        },
+      ],
+    },
+    {
+      name: "heading",
+      type: "text",
+      required: true,
+      maxLength: 160,
+    },
+    {
+      name: "description",
+      type: "textarea",
+      maxLength: 360,
+    },
+    {
+      type: "row",
+      fields: [
+        {
+          name: "sourceType",
+          type: "select",
+          defaultValue: "external",
+          options: [
+            { label: "Allowlisted Video Embed (YouTube / Vimeo / Loom)", value: "external" },
+            { label: "Poster + External Watch Link", value: "poster-link" },
+          ],
+          admin: { width: "45%" },
+        },
+        {
+          name: "durationLabel",
+          type: "text",
+          maxLength: 30,
+          admin: { width: "20%" },
+        },
+        {
+          name: "externalVideoUrl",
+          label: "HTTPS Video / Embed URL",
+          type: "text",
+          validate: (value: unknown) => {
+            if (value === undefined || value === null || value === "") {
+              return true;
+            }
+            return validateSafeEmbedUrl(value);
+          },
+          admin: { width: "35%" },
+        },
+      ],
+    },
+    {
+      type: "row",
+      fields: [
+        {
+          name: "posterDesktop",
+          label: "Desktop Poster Image",
+          type: "upload",
+          relationTo: "media",
+          admin: { width: "50%" },
+        },
+        {
+          name: "posterMobile",
+          label: "Mobile Poster Override (Optional)",
+          type: "upload",
+          relationTo: "media",
+          admin: { width: "50%" },
+        },
+      ],
+    },
+    {
+      name: "transcriptSummary",
+      label: "Video Key Summary / Transcript Note",
+      type: "textarea",
+      maxLength: 800,
+    },
+  ],
+};
+
 export const PAGE_BLOCKS: Block[] = [
   HeroSectionBlock,
   RichContentBlock,
+  ImageTextSectionBlock,
+  ImageGalleryBlock,
+  ServicesShowcaseBlock,
   FeatureGridBlock,
   ProcessStepsBlock,
   ComparisonTableBlock,
   PrincipleRowsBlock,
+  StatisticsSectionBlock,
+  TestimonialsSectionBlock,
   CaseShowcaseBlock,
+  PricingSectionBlock,
   FaqSectionBlock,
+  LogoShowcaseBlock,
+  VideoSectionBlock,
   MediaShowcaseBlock,
   CallToActionBlock,
   NewsletterSectionBlock,

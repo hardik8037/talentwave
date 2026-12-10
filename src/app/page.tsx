@@ -3,18 +3,23 @@ import type { Metadata } from "next";
 import { HeroSection } from "@/components/home/hero-section";
 import { AgencyIntro } from "@/components/home/agency-intro";
 import { ServicesOverview } from "@/components/home/services-overview";
-import { SelectedWork } from "@/components/home/selected-work";
 import { Approach } from "@/components/home/approach";
 import { WhyTalentwave } from "@/components/home/why-talentwave";
 import { ProjectCta } from "@/components/home/project-cta";
+import { PageAeoSummary } from "@/components/blocks/aeo-summary";
+import { PageBlockRenderer } from "@/components/blocks/page-block-renderer";
 import {
-  findPageBlock,
-  findPageBlocksByType,
   getCmsConfig,
   getPageBySlugFromSource,
+  getServicesCatalogFromSource,
   getSiteConfigFromSource,
 } from "@/lib/cms";
-import { buildOrganizationJsonLd, buildWebSiteJsonLd } from "@/lib/seo/jsonld";
+import {
+  buildOrganizationJsonLd,
+  buildProfessionalServiceJsonLd,
+  buildWebPageJsonLd,
+  buildWebSiteJsonLd,
+} from "@/lib/seo/jsonld";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 
 const HOME_FALLBACK_TITLE =
@@ -24,7 +29,7 @@ const HOME_FALLBACK_DESCRIPTION =
 
 export async function generateMetadata(): Promise<Metadata> {
   const [{ page }, { config: siteConfig }] = await Promise.all([
-    getPageBySlugFromSource("home"),
+    getPageBySlugFromSource("home", { depth: 1 }),
     getSiteConfigFromSource(),
   ]);
   const { cmsOrigin } = getCmsConfig();
@@ -38,70 +43,87 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function Home() {
-  const [{ page }, { config: siteConfig }] = await Promise.all([
-    getPageBySlugFromSource("home"),
+  const [{ page }, { config: siteConfig }, servicesCatalog] = await Promise.all([
+    getPageBySlugFromSource("home", { depth: 1 }),
     getSiteConfigFromSource(),
+    getServicesCatalogFromSource(),
   ]);
   const { cmsOrigin } = getCmsConfig();
-  const organizationJsonLd = buildOrganizationJsonLd(siteConfig);
-  const webSiteJsonLd = buildWebSiteJsonLd(siteConfig);
+  const homeGraphJsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      buildOrganizationJsonLd(siteConfig),
+      buildProfessionalServiceJsonLd(siteConfig),
+      buildWebSiteJsonLd(siteConfig),
+      buildWebPageJsonLd({
+        pathname: "/",
+        canonicalOverride: page?.seoMeta?.canonicalUrl,
+        name: page?.seoMeta?.seoTitle || HOME_FALLBACK_TITLE,
+        description:
+          page?.seoMeta?.metaDescription ||
+          page?.summary ||
+          HOME_FALLBACK_DESCRIPTION,
+        datePublished: page?.publishedAt,
+        dateModified: page?.updatedAt,
+      }),
+    ].map((node) => {
+      const rest = { ...node };
+      delete rest["@context"];
+      return rest;
+    }),
+  };
 
-  const featureGrids = findPageBlocksByType(page, "featureGrid");
-  const agencyIntroSection =
-    featureGrids.find((block) => block.layoutVariant === "pillars-3") ??
-    featureGrids[0];
-  const servicesOverviewSection =
-    featureGrids.find((block) => block.layoutVariant === "services-pillars") ??
-    featureGrids[1];
-  const selectedWorkSection = findPageBlock(page, "caseShowcase");
-  const approachSection = findPageBlock(page, "processSteps");
-  const whySection = findPageBlock(page, "principleRows");
-  const ctaSection = findPageBlock(page, "callToAction");
+  const cmsSections = (page?.sections ?? []).filter(
+    (block) => block.blockType !== "heroSection"
+  );
+  const hasDynamicCmsSections = Boolean(page?.isPublished && cmsSections.length > 0);
 
   return (
     <main className="relative min-h-screen bg-[#08090B] text-primary-text selection:bg-[#0CC0FD]/30 selection:text-white">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(homeGraphJsonLd) }}
       />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(webSiteJsonLd) }}
-      />
+
       {/* SECTION 01 — CINEMATIC HERO (Approved Electric Cyan 3D Experience) */}
       <HeroSection heroConfig={page?.heroConfig} />
 
-      {/* SECTION 02 — AGENCY INTRODUCTION (Emerges naturally from smoke dispersal) */}
-      <div className="content-deferred">
-        <AgencyIntro section={agencyIntroSection} />
-      </div>
+      {/* OPTIONAL AEO EXECUTIVE SUMMARY */}
+      <PageAeoSummary aeo={page?.aeo} />
 
-      {/* SECTION 03 — SERVICES / WHAT WE DO (5 Strategic Categories) */}
-      <div className="content-deferred">
-        <ServicesOverview section={servicesOverviewSection} />
-      </div>
-
-      {/* SECTION 04 — SELECTED WORK (Only rendered when verified cases are supplied in CMS) */}
-      {selectedWorkSection?.cases && selectedWorkSection.cases.length > 0 ? (
-        <div className="content-deferred">
-          <SelectedWork section={selectedWorkSection} cmsOrigin={cmsOrigin} />
-        </div>
-      ) : null}
-
-      {/* SECTION 05 — OUR APPROACH (Structured Connected Methodology) */}
-      <div className="content-deferred">
-        <Approach section={approachSection} />
-      </div>
-
-      {/* SECTION 06 — WHY TALENTWAVE (Foundational Principles) */}
-      <div className="content-deferred">
-        <WhyTalentwave section={whySection} />
-      </div>
-
-      {/* SECTION 07 — PROJECT ENQUIRY / CONVERSION */}
-      <div className="content-deferred">
-        <ProjectCta section={ctaSection} site={siteConfig} />
-      </div>
+      {hasDynamicCmsSections ? (
+        cmsSections.map((block, idx) => {
+          const key = block.id ?? `${block.blockType}-${idx}`;
+          return (
+            <div key={key} className="content-deferred">
+              <PageBlockRenderer
+                block={block}
+                site={siteConfig}
+                cmsOrigin={cmsOrigin}
+                services={servicesCatalog.services}
+              />
+            </div>
+          );
+        })
+      ) : (
+        <>
+          <div className="content-deferred">
+            <AgencyIntro />
+          </div>
+          <div className="content-deferred">
+            <ServicesOverview />
+          </div>
+          <div className="content-deferred">
+            <Approach />
+          </div>
+          <div className="content-deferred">
+            <WhyTalentwave />
+          </div>
+          <div className="content-deferred">
+            <ProjectCta site={siteConfig} />
+          </div>
+        </>
+      )}
     </main>
   );
 }

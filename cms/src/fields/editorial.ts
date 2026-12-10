@@ -19,6 +19,9 @@ export function createEditorialFields(): Field[] {
         { label: "Published", value: "published" },
         { label: "Archived", value: "archived" },
       ],
+      hooks: {
+        beforeDuplicate: [() => "draft"],
+      },
       admin: {
         position: "sidebar",
         description:
@@ -29,6 +32,9 @@ export function createEditorialFields(): Field[] {
       name: "publishedAt",
       label: "Published Date",
       type: "date",
+      hooks: {
+        beforeDuplicate: [() => null],
+      },
       admin: {
         position: "sidebar",
         readOnly: true,
@@ -43,6 +49,9 @@ export function createEditorialFields(): Field[] {
       label: "Published By",
       type: "relationship",
       relationTo: "users",
+      hooks: {
+        beforeDuplicate: [() => null],
+      },
       admin: {
         position: "sidebar",
         readOnly: true,

@@ -7,7 +7,10 @@ export const PORTFOLIO_SERVICE_VALUES = [
   "SEO",
   "Web Development",
   "Social Media",
+  "Social Media Management",
   "Google Ads",
+  "Meta Ads",
+  "Shopify Development",
   "AI Jewellery Shoot",
   "AI Reels",
 ] as const;
@@ -111,6 +114,7 @@ export interface PortfolioProjectItem {
   featured: boolean;
   displayOrder: number;
   publishedAt: string | null;
+  updatedAt?: string | null;
 }
 
 export interface PortfolioCatalogResult {

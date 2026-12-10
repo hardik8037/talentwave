@@ -38,6 +38,7 @@ import {
 export interface DualSafeSourceOptions {
   config?: CmsRuntimeConfig;
   fetchFn?: FetchLike;
+  depth?: number;
 }
 
 export interface ServicesCatalogResult {
@@ -74,6 +75,7 @@ function toClientOptions(options: DualSafeSourceOptions): CmsClientOptions {
   return {
     config: options.config,
     fetchFn: options.fetchFn,
+    depth: options.depth,
   };
 }
 
@@ -116,6 +118,16 @@ function buildStaticSiteConfigResult(): SiteConfigResult {
       defaultSeoTitle: `${siteConfig.name} — ${siteConfig.tagline}`,
       defaultSeoDescription: siteConfig.description,
       defaultOgImageUrl: null,
+      defaultTwitterHandle: null,
+      llmsSummary: null,
+      navigation: {
+        headerNavItems: [],
+        headerCta: {
+          label: "Start a Project",
+          href: "/contact",
+        },
+        footerColumns: [],
+      },
     },
   };
 }

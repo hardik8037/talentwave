@@ -26,6 +26,7 @@ import type {
   PreviewSiteConfig,
 } from "@/lib/preview/mappers";
 import { PreviewLexicalRenderer } from "./PreviewLexicalRenderer";
+import { PreviewAeoSummary } from "./PreviewPageBlocks";
 import {
   Button,
   LiquidGlassBadge,
@@ -218,6 +219,9 @@ export function PreviewServiceRenderer({
           </div>
         </div>
       </section>
+
+      {/* Optional AEO Summary & Verification */}
+      <PreviewAeoSummary aeo={service.aeo} siteOrigin={siteOrigin} />
 
       {/* Optional Lexical Full Description */}
       {service.fullDescriptionLexical?.root?.children?.length ? (

@@ -6,10 +6,13 @@ import {
   CheckCircle2,
   Clapperboard,
   Code2,
+  Megaphone,
   Search,
   Share2,
+  ShoppingBag,
   Sparkles,
   Target,
+  Users,
 } from "lucide-react";
 import {
   CORE_SERVICES_META,
@@ -35,13 +38,19 @@ const SERVICE_ICONS = {
   target: Target,
   sparkles: Sparkles,
   clapperboard: Clapperboard,
+  megaphone: Megaphone,
+  "shopping-bag": ShoppingBag,
+  users: Users,
 };
 
 const SERVICE_TAGLINES: Record<string, string> = {
   SEO: "SEARCH & REACH",
   "Web Development": "CREATIVE & ENGINEERING",
   "Social Media": "DISTRIBUTION & COMMUNITY",
+  "Social Media Management": "CHANNEL MANAGEMENT",
   "Google Ads": "TARGETING & SCALE",
+  "Meta Ads": "PAID SOCIAL ACQUISITION",
+  "Shopify Development": "E-COMMERCE STOREFRONTS",
   "AI Jewellery Shoot": "AI STUDIO IMAGERY",
   "AI Reels": "SHORT-FORM PRODUCTION",
 };

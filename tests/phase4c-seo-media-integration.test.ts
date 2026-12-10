@@ -17,7 +17,7 @@ import {
   type CmsService,
   type CmsWebsiteSettings,
 } from "../src/lib/cms";
-import { syncCmsMediaToPublic } from "../src/lib/cms/media-mirror";
+import { syncCmsMediaToPublic, resolveValidatedDownloadUrl } from "../src/lib/cms/media-mirror";
 import {
   buildBlogPostingJsonLd,
   buildBreadcrumbJsonLd,
@@ -385,6 +385,134 @@ describe("Phase 4C — SEO Metadata, JSON-LD, FAQs, Author Profile & Media Mirro
       assert.equal(secondRun.syncedCount, 0);
       assert.equal(secondRun.reusedCount, 1);
       assert.equal(binaryDownloads, 1);
+    } finally {
+      await fs.rm(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  test("5. Media mirror safely validates R2 CDN URLs, rejects untrusted external hosts, and preserves CMS media URLs", async () => {
+    const cmsOrigin = "https://cms.talentwavedigital.com";
+
+    // Valid Cloudflare R2 CDN URL
+    assert.equal(
+      resolveValidatedDownloadUrl(
+        { id: "r2-1", url: "https://media.talentwavedigital.com/media/hero-poster.png" },
+        cmsOrigin
+      ),
+      "https://media.talentwavedigital.com/media/hero-poster.png"
+    );
+
+    // Existing CMS relative & origin URLs preserved
+    assert.equal(
+      resolveValidatedDownloadUrl(
+        { id: "cms-rel", url: "/api/media/file/stage-0-sculpture.webp" },
+        cmsOrigin
+      ),
+      "https://cms.talentwavedigital.com/api/media/file/stage-0-sculpture.webp"
+    );
+    assert.equal(
+      resolveValidatedDownloadUrl(
+        { id: "cms-abs", url: "https://cms.talentwavedigital.com/api/media/file/logo.png" },
+        cmsOrigin
+      ),
+      "https://cms.talentwavedigital.com/api/media/file/logo.png"
+    );
+    assert.equal(
+      resolveValidatedDownloadUrl(
+        { id: "cms-rebase", url: "http://localhost:3001/api/media/file/icon.png" },
+        cmsOrigin
+      ),
+      "https://cms.talentwavedigital.com/api/media/file/icon.png"
+    );
+
+    // Invalid / untrusted external hosts rejected fail-closed
+    for (const badUrl of [
+      "https://evil.example.com/media/payload.png",
+      "https://media.talentwavedigital.com.evil.com/media/logo.png",
+      "http://media.talentwavedigital.com/media/insecure-http.png",
+      "//evil.example.com/protocol-relative.png",
+      "javascript:alert(1)",
+    ]) {
+      assert.equal(
+        resolveValidatedDownloadUrl({ id: "bad", url: badUrl }, cmsOrigin),
+        null,
+        `Expected null for untrusted/unsafe URL: ${badUrl}`
+      );
+    }
+
+    // Full syncCmsMediaToPublic integration with R2 CDN + CMS local URL + rejected untrusted host
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "tw-r2-cdn-mirror-"));
+    const outDir = path.join(tmpDir, "public/cms-media");
+    const manifestFile = path.join(tmpDir, "media-manifest.json");
+    const pngBytes = Buffer.from(SAMPLE_PNG_BASE64, "base64");
+    const expectedSha = crypto.createHash("sha256").update(pngBytes).digest("hex");
+    const fetchedUrls: string[] = [];
+
+    const mockFetch = async (input: string | URL | Request) => {
+      const url = String(input);
+      fetchedUrls.push(url);
+      if (url.includes("/api/media?")) {
+        return new Response(
+          JSON.stringify({
+            docs: [
+              {
+                id: "m-r2",
+                filename: "hero-r2.png",
+                mimeType: "image/png",
+                sha256: expectedSha,
+                url: "https://media.talentwavedigital.com/media/hero-r2.png",
+                altText: "R2 Asset",
+              },
+              {
+                id: "m-cms",
+                filename: "local-cms.png",
+                mimeType: "image/png",
+                sha256: expectedSha,
+                url: "/api/media/file/local-cms.png",
+                altText: "CMS Local Asset",
+              },
+              {
+                id: "m-untrusted",
+                filename: "evil.png",
+                mimeType: "image/png",
+                sha256: expectedSha,
+                url: "https://untrusted-cdn.invalid/media/evil.png",
+                altText: "Blocked External Host",
+              },
+            ],
+            totalDocs: 3,
+            limit: 200,
+            totalPages: 1,
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      return new Response(pngBytes, {
+        status: 200,
+        headers: { "content-type": "image/png" },
+      });
+    };
+
+    try {
+      const config = getCmsConfig({
+        CMS_INTEGRATION_ENABLED: "true",
+        CMS_API_URL: "https://cms.talentwavedigital.com/api",
+      });
+      const result = await syncCmsMediaToPublic({
+        config,
+        fetchFn: mockFetch,
+        outputDir: outDir,
+        manifestPath: manifestFile,
+      });
+
+      assert.equal(result.syncedCount, 2);
+      assert.equal(result.reusedCount, 0);
+      assert.equal(result.skippedCount, 1);
+      assert.ok(fetchedUrls.includes("https://media.talentwavedigital.com/media/hero-r2.png"));
+      assert.equal(
+        fetchedUrls.some((u) => u.includes("untrusted-cdn.invalid")),
+        false
+      );
     } finally {
       await fs.rm(tmpDir, { recursive: true, force: true });
     }

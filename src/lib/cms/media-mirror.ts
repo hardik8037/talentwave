@@ -60,9 +60,14 @@ function sanitizeFileStem(rawFilename: string): string {
   return cleaned.slice(0, 64) || "asset";
 }
 
-function resolveValidatedDownloadUrl(
+export const DEFAULT_ALLOWED_MEDIA_CDN_ORIGINS = [
+  "https://media.talentwavedigital.com",
+] as const;
+
+export function resolveValidatedDownloadUrl(
   media: CmsMedia,
-  cmsOrigin: string
+  cmsOrigin: string,
+  allowedCdnOrigins: readonly string[] = DEFAULT_ALLOWED_MEDIA_CDN_ORIGINS
 ): string | null {
   const rawUrl = typeof media.url === "string" ? media.url.trim() : "";
   if (!rawUrl) {
@@ -70,10 +75,22 @@ function resolveValidatedDownloadUrl(
   }
 
   let candidate: string;
-  if (rawUrl.startsWith("/")) {
+  if (rawUrl.startsWith("/") && !rawUrl.startsWith("//")) {
     candidate = `${cmsOrigin.replace(/\/+$/, "")}${rawUrl}`;
   } else {
     candidate = rawUrl;
+  }
+
+  const normalizedCdnOrigins = new Set<string>();
+  for (const origin of allowedCdnOrigins) {
+    try {
+      const cdnParsed = new URL(origin);
+      if (cdnParsed.protocol === "https:") {
+        normalizedCdnOrigins.add(cdnParsed.origin);
+      }
+    } catch {
+      // Ignore invalid CDN origin strings
+    }
   }
 
   try {
@@ -82,6 +99,12 @@ function resolveValidatedDownloadUrl(
       return null;
     }
     if (parsed.origin === cmsOrigin) {
+      return parsed.toString();
+    }
+    if (
+      parsed.protocol === "https:" &&
+      normalizedCdnOrigins.has(parsed.origin)
+    ) {
       return parsed.toString();
     }
     if (parsed.pathname.startsWith("/api/media/")) {

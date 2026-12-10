@@ -11,6 +11,10 @@ import {
   getPageBySlugFromSource,
   getSiteConfigFromSource,
 } from "@/lib/cms";
+import {
+  buildBreadcrumbJsonLd,
+  buildWebPageJsonLd,
+} from "@/lib/seo/jsonld";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 
 const BLOG_FALLBACK_TITLE =
@@ -43,8 +47,49 @@ export default async function BlogIndexPage() {
   const heroSection = findPageBlock(page, "heroSection");
   const newsletterSection = findPageBlock(page, "newsletterSection");
 
+  const blogCollectionJsonLd = buildWebPageJsonLd({
+    pageType: "CollectionPage",
+    pathname: "/blog",
+    canonicalOverride: page?.seoMeta?.canonicalUrl,
+    name: page?.seoMeta?.seoTitle || BLOG_FALLBACK_TITLE,
+    description:
+      page?.seoMeta?.metaDescription ||
+      page?.summary ||
+      BLOG_FALLBACK_DESCRIPTION,
+    datePublished: page?.publishedAt,
+    dateModified: page?.updatedAt,
+    hasBreadcrumb: true,
+    mainEntity: {
+      "@type": "ItemList",
+      numberOfItems: articles.length,
+      itemListElement: articles.map((article, idx) => ({
+        "@type": "ListItem",
+        position: idx + 1,
+        name: article.title,
+        url: `https://talentwavedigital.com/blog/${article.slug}`,
+      })),
+    },
+  });
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd(
+    [
+      { name: "Home", path: "/" },
+      { name: "Blog", path: "/blog" },
+    ],
+    "/blog"
+  );
+
   return (
     <main className="relative min-h-screen bg-[#08090B] text-primary-text selection:bg-[#0CC0FD]/30 selection:text-white overflow-x-hidden">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(blogCollectionJsonLd) }}
+      />
+      {breadcrumbJsonLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+        />
+      )}
       {/* 01. BLOG HERO */}
       <BlogHero section={heroSection} />
 

@@ -7,6 +7,10 @@ import {
   getPageBySlugFromSource,
   getSiteConfigFromSource,
 } from "@/lib/cms";
+import {
+  buildBreadcrumbJsonLd,
+  buildWebPageJsonLd,
+} from "@/lib/seo/jsonld";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import { LexicalRenderer } from "@/components/blog/lexical-renderer";
 import { LiquidGlassBadge } from "@/components/ui/liquid-glass";
@@ -43,8 +47,35 @@ export default async function TermsOfServicePage() {
   const pageTitle = page?.title?.trim() || "Terms of Service";
   const showContactCard = page?.legalMeta?.showContactCard !== false;
 
+  const termsWebPageJsonLd = buildWebPageJsonLd({
+    pathname: "/terms",
+    canonicalOverride: page?.seoMeta?.canonicalUrl,
+    name: page?.seoMeta?.seoTitle || TERMS_FALLBACK_TITLE,
+    description: page?.seoMeta?.metaDescription || page?.summary || TERMS_FALLBACK_DESCRIPTION,
+    datePublished: page?.publishedAt,
+    dateModified: page?.updatedAt,
+    hasBreadcrumb: true,
+  });
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd(
+    [
+      { name: "Home", path: "/" },
+      { name: pageTitle, path: "/terms" },
+    ],
+    "/terms"
+  );
+
   return (
     <main className="min-h-screen bg-[#08090B] text-primary-text pt-32 pb-24 selection:bg-[#0CC0FD]/30 selection:text-white">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(termsWebPageJsonLd) }}
+      />
+      {breadcrumbJsonLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+        />
+      )}
       <div className="w-full px-5 sm:px-8 lg:px-12 xl:px-16 max-w-4xl mx-auto">
         {/* Breadcrumb Trail */}
         <nav aria-label="Breadcrumb" className="mb-6">

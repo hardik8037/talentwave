@@ -12,6 +12,11 @@ import {
   getPageBySlugFromSource,
   getSiteConfigFromSource,
 } from "@/lib/cms";
+import {
+  buildBreadcrumbJsonLd,
+  buildOrganizationJsonLd,
+  buildWebPageJsonLd,
+} from "@/lib/seo/jsonld";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 
 const ABOUT_FALLBACK_TITLE =
@@ -47,31 +52,40 @@ export default async function AboutPage() {
   const differenceSection = findPageBlock(page, "comparisonTable");
   const ctaSection = findPageBlock(page, "callToAction");
 
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "AboutPage",
+  const aboutPageJsonLd = buildWebPageJsonLd({
+    pageType: "AboutPage",
+    pathname: "/about",
+    canonicalOverride: page?.seoMeta?.canonicalUrl,
     name: `About ${siteConfig.name}`,
     description:
       page?.summary ||
-      "Talentwave Digital is a digital marketing agency bringing strategy, creativity and technology together to help businesses build stronger brands, reach the right audiences and grow with purpose.",
-    url: `${siteConfig.url}/about`,
-    mainEntity: {
-      "@type": "Organization",
-      name: siteConfig.name,
-      url: siteConfig.url,
-      tagline: siteConfig.tagline,
-      description: siteConfig.description,
-      email: siteConfig.contact.email,
-    },
-  };
+      ABOUT_FALLBACK_DESCRIPTION,
+    datePublished: page?.publishedAt,
+    dateModified: page?.updatedAt,
+    hasBreadcrumb: true,
+    mainEntity: buildOrganizationJsonLd(siteConfig),
+  });
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd(
+    [
+      { name: "Home", path: "/" },
+      { name: "About", path: "/about" },
+    ],
+    "/about"
+  );
 
   return (
     <main className="relative min-h-screen bg-[#08090B] text-primary-text selection:bg-[#0CC0FD]/30 selection:text-white">
       {/* Schema.org Structured Data */}
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(aboutPageJsonLd) }}
       />
+      {breadcrumbJsonLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+        />
+      )}
 
       {/* SECTION 01 — ABOUT HERO */}
       <AboutHero section={heroSection} />

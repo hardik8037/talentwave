@@ -17,25 +17,40 @@ import {
 } from "../src/lib/utils";
 
 describe("Standalone Portfolio Data, Filtering, CMS Mapping & WhatsApp Brief Builder", () => {
-  test("computes accurate summary counts across all 11 brands, 2 markets, 6 services, and 29 engagements", () => {
+  test("computes accurate summary counts across all 16 brands, 2 markets, 9 services, and 39 engagements in requested order", () => {
     const summary = buildPortfolioCatalogSummary(
       FALLBACK_PORTFOLIO_PROJECTS,
       "fallback"
     );
 
-    assert.equal(summary.projects.length, 11);
-    assert.equal(summary.trackCounts.india, 2);
+    assert.equal(summary.projects.length, 16);
+    assert.deepEqual(
+      summary.projects.slice(0, 6).map((p) => p.clientName),
+      [
+        "MRP Shop",
+        "Ganga Fashions",
+        "ATV Bike India",
+        "Norbu.ai",
+        "Craftkriti",
+        "Hotel VD Rooms",
+      ]
+    );
+    assert.equal(summary.projects[5].displayOrder, 1);
+    assert.equal(summary.trackCounts.india, 7);
     assert.equal(summary.trackCounts.australia, 4);
     assert.equal(summary.trackCounts.jewellery, 5);
     assert.equal(summary.distinctCountriesCount, 2);
-    assert.equal(Object.keys(summary.serviceCounts).length, 6);
-    assert.equal(summary.serviceCounts["SEO"], 6);
-    assert.equal(summary.serviceCounts["Web Development"], 4);
+    assert.equal(Object.keys(summary.serviceCounts).length, 9);
+    assert.equal(summary.serviceCounts["SEO"], 8);
+    assert.equal(summary.serviceCounts["Web Development"], 5);
     assert.equal(summary.serviceCounts["Social Media"], 5);
-    assert.equal(summary.serviceCounts["Google Ads"], 4);
+    assert.equal(summary.serviceCounts["Social Media Management"], 2);
+    assert.equal(summary.serviceCounts["Google Ads"], 6);
+    assert.equal(summary.serviceCounts["Meta Ads"], 2);
+    assert.equal(summary.serviceCounts["Shopify Development"], 1);
     assert.equal(summary.serviceCounts["AI Jewellery Shoot"], 5);
     assert.equal(summary.serviceCounts["AI Reels"], 5);
-    assert.equal(summary.totalEngagements, 29);
+    assert.equal(summary.totalEngagements, 39);
   });
 
   test("filters accurately across growth tracks, services, and free-text search", () => {
@@ -45,7 +60,25 @@ describe("Standalone Portfolio Data, Filtering, CMS Mapping & WhatsApp Brief Bui
         activeService: "all",
         searchQuery: "",
       }).length,
+      7
+    );
+
+    assert.equal(
+      filterPortfolioProjects(FALLBACK_PORTFOLIO_PROJECTS, {
+        activeTrack: "all",
+        activeService: "Meta Ads",
+        searchQuery: "",
+      }).length,
       2
+    );
+
+    assert.equal(
+      filterPortfolioProjects(FALLBACK_PORTFOLIO_PROJECTS, {
+        activeTrack: "all",
+        activeService: "Shopify Development",
+        searchQuery: "",
+      })[0]?.clientName,
+      "Craftkriti"
     );
 
     assert.equal(

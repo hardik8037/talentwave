@@ -56,6 +56,10 @@ export const AuditLogs: CollectionConfig = {
         { label: "Deleted", value: "DELETE" },
         { label: "Media Uploaded", value: "MEDIA_UPLOAD" },
         { label: "Settings Updated", value: "SETTINGS_UPDATE" },
+        { label: "Webhook Dispatched", value: "PUBLISH_WEBHOOK_DISPATCHED" },
+        { label: "Webhook Failed", value: "PUBLISH_WEBHOOK_FAILED" },
+        { label: "Webhook Disabled", value: "PUBLISH_WEBHOOK_DISABLED" },
+        { label: "Webhook Unconfigured", value: "PUBLISH_WEBHOOK_UNCONFIGURED" },
       ],
       admin: { readOnly: true },
     },
@@ -98,6 +102,15 @@ export const AuditLogs: CollectionConfig = {
       admin: {
         readOnly: true,
         description: "Names of modified non-sensitive fields.",
+      },
+    },
+    {
+      name: "metadata",
+      type: "json",
+      admin: {
+        readOnly: true,
+        description:
+          "Structured non-sensitive event metadata (e.g., publish webhook outcome, event type, HTTP status code, resource slug).",
       },
     },
   ],

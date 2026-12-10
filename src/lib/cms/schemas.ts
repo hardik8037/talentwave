@@ -77,6 +77,36 @@ export const cmsSeoSchema = z
 
 export type CmsSeo = z.infer<typeof cmsSeoSchema>;
 
+export const cmsAeoSchema = z
+  .object({
+    contentType: z.string().nullable().optional(),
+    directAnswer: z.string().nullable().optional(),
+    keyTakeaways: z
+      .array(
+        z.object({
+          id: z.string().nullable().optional(),
+          text: z.string(),
+        })
+      )
+      .nullable()
+      .optional(),
+    reviewedBy: z.string().nullable().optional(),
+    lastVerifiedAt: z.string().nullable().optional(),
+    references: z
+      .array(
+        z.object({
+          id: z.string().nullable().optional(),
+          label: z.string(),
+          url: z.string(),
+        })
+      )
+      .nullable()
+      .optional(),
+  })
+  .passthrough();
+
+export type CmsAeo = z.infer<typeof cmsAeoSchema>;
+
 export const cmsLexicalTextNodeSchema = z
   .object({
     type: z.literal("text"),
@@ -345,6 +375,8 @@ export const cmsServiceSchema = z
     editorialStatus: z.enum(EDITORIAL_STATUS_VALUES).optional(),
     _status: z.enum(["draft", "published"]).optional(),
     publishedAt: z.string().nullable().optional(),
+    updatedAt: z.string().nullable().optional(),
+    aeo: cmsAeoSchema.nullable().optional(),
     seo: cmsSeoSchema.nullable().optional(),
   })
   .passthrough();
@@ -433,6 +465,7 @@ export const cmsBlogPostSchema = z
     publishedAt: z.string().nullable().optional(),
     updatedAt: z.string().nullable().optional(),
     createdAt: z.string().nullable().optional(),
+    aeo: cmsAeoSchema.nullable().optional(),
     seo: cmsSeoSchema.nullable().optional(),
   })
   .passthrough();
@@ -515,6 +548,8 @@ export const cmsPageHeroSectionBlockSchema = z
       .nullable()
       .optional(),
     media: z.union([z.string(), cmsMediaSchema]).nullable().optional(),
+    mobileMedia: z.union([z.string(), cmsMediaSchema]).nullable().optional(),
+    directAnswer: z.string().nullable().optional(),
   })
   .passthrough();
 
@@ -526,6 +561,8 @@ export const cmsPageRichContentBlockSchema = z
     eyebrow: z.string().nullable().optional(),
     sectionTag: z.string().nullable().optional(),
     sectionTitle: z.string().nullable().optional(),
+    maxWidth: z.enum(["narrow", "wide"]).nullable().optional(),
+    directAnswer: z.string().nullable().optional(),
     body: cmsLexicalStateSchema,
   })
   .passthrough();
@@ -714,7 +751,10 @@ export const cmsPageFaqSectionBlockSchema = z
     id: z.string().nullable().optional(),
     blockName: z.string().nullable().optional(),
     blockType: z.literal("faqSection"),
+    eyebrow: z.string().nullable().optional(),
     sectionTitle: z.string().nullable().optional(),
+    description: z.string().nullable().optional(),
+    emitFaqSchema: z.boolean().nullable().optional(),
     faqs: z.array(cmsFaqItemSchema).nullable().optional(),
   })
   .passthrough();
@@ -799,15 +839,218 @@ export const cmsPageContactFormSectionBlockSchema = z
   })
   .passthrough();
 
+export const cmsPageImageTextSectionBlockSchema = z
+  .object({
+    id: z.string().nullable().optional(),
+    blockName: z.string().nullable().optional(),
+    blockType: z.literal("imageTextSection"),
+    eyebrow: z.string().nullable().optional(),
+    sectionTag: z.string().nullable().optional(),
+    alignment: z.enum(["image-right", "image-left"]).nullable().optional(),
+    heading: z.string(),
+    highlightedPhrase: z.string().nullable().optional(),
+    copy: cmsLexicalStateSchema,
+    desktopMedia: z.union([z.string(), cmsMediaSchema]).nullable().optional(),
+    mobileMedia: z.union([z.string(), cmsMediaSchema]).nullable().optional(),
+    ctaLabel: z.string().nullable().optional(),
+    ctaHref: z.string().nullable().optional(),
+  })
+  .passthrough();
+
+export const cmsPageImageGalleryBlockSchema = z
+  .object({
+    id: z.string().nullable().optional(),
+    blockName: z.string().nullable().optional(),
+    blockType: z.literal("imageGallery"),
+    eyebrow: z.string().nullable().optional(),
+    sectionTag: z.string().nullable().optional(),
+    columns: z.enum(["2", "3", "4"]).nullable().optional(),
+    heading: z.string().nullable().optional(),
+    description: z.string().nullable().optional(),
+    items: z
+      .array(
+        z.object({
+          id: z.string().nullable().optional(),
+          title: z.string().nullable().optional(),
+          caption: z.string().nullable().optional(),
+          desktopMedia: z.union([z.string(), cmsMediaSchema]).nullable().optional(),
+          mobileMedia: z.union([z.string(), cmsMediaSchema]).nullable().optional(),
+          href: z.string().nullable().optional(),
+        })
+      )
+      .nullable()
+      .optional(),
+  })
+  .passthrough();
+
+export const cmsPageServicesShowcaseBlockSchema = z
+  .object({
+    id: z.string().nullable().optional(),
+    blockName: z.string().nullable().optional(),
+    blockType: z.literal("servicesShowcase"),
+    eyebrow: z.string().nullable().optional(),
+    sectionTag: z.string().nullable().optional(),
+    layoutVariant: z.enum(["cards-grid", "editorial-list"]).nullable().optional(),
+    heading: z.string(),
+    highlightedPhrase: z.string().nullable().optional(),
+    description: z.string().nullable().optional(),
+    useAllPublishedServices: z.boolean().nullable().optional(),
+    selectedServices: z
+      .array(z.union([z.string(), cmsRelatedServiceSummarySchema]))
+      .nullable()
+      .optional(),
+    ctaLabel: z.string().nullable().optional(),
+    ctaHref: z.string().nullable().optional(),
+  })
+  .passthrough();
+
+export const cmsPageStatisticsSectionBlockSchema = z
+  .object({
+    id: z.string().nullable().optional(),
+    blockName: z.string().nullable().optional(),
+    blockType: z.literal("statisticsSection"),
+    eyebrow: z.string().nullable().optional(),
+    sectionTag: z.string().nullable().optional(),
+    heading: z.string().nullable().optional(),
+    description: z.string().nullable().optional(),
+    metrics: z
+      .array(
+        z.object({
+          id: z.string().nullable().optional(),
+          value: z.string(),
+          label: z.string(),
+          context: z.string().nullable().optional(),
+          sourceNote: z.string().nullable().optional(),
+        })
+      )
+      .nullable()
+      .optional(),
+  })
+  .passthrough();
+
+export const cmsPageTestimonialsSectionBlockSchema = z
+  .object({
+    id: z.string().nullable().optional(),
+    blockName: z.string().nullable().optional(),
+    blockType: z.literal("testimonialsSection"),
+    eyebrow: z.string().nullable().optional(),
+    sectionTag: z.string().nullable().optional(),
+    heading: z.string(),
+    description: z.string().nullable().optional(),
+    items: z
+      .array(
+        z.object({
+          id: z.string().nullable().optional(),
+          quote: z.string(),
+          authorName: z.string(),
+          authorRole: z.string().nullable().optional(),
+          company: z.string().nullable().optional(),
+          verifiedPermission: z.boolean().nullable().optional(),
+        })
+      )
+      .nullable()
+      .optional(),
+  })
+  .passthrough();
+
+export const cmsPagePricingSectionBlockSchema = z
+  .object({
+    id: z.string().nullable().optional(),
+    blockName: z.string().nullable().optional(),
+    blockType: z.literal("pricingSection"),
+    eyebrow: z.string().nullable().optional(),
+    sectionTag: z.string().nullable().optional(),
+    heading: z.string(),
+    highlightedPhrase: z.string().nullable().optional(),
+    description: z.string().nullable().optional(),
+    tiers: z
+      .array(
+        z.object({
+          id: z.string().nullable().optional(),
+          name: z.string(),
+          badge: z.string().nullable().optional(),
+          highlighted: z.boolean().nullable().optional(),
+          priceLabel: z.string(),
+          billingPeriod: z.string().nullable().optional(),
+          description: z.string().nullable().optional(),
+          features: z
+            .array(
+              z.object({
+                id: z.string().nullable().optional(),
+                label: z.string(),
+              })
+            )
+            .nullable()
+            .optional(),
+          ctaLabel: z.string().nullable().optional(),
+          ctaHref: z.string().nullable().optional(),
+        })
+      )
+      .nullable()
+      .optional(),
+  })
+  .passthrough();
+
+export const cmsPageLogoShowcaseBlockSchema = z
+  .object({
+    id: z.string().nullable().optional(),
+    blockName: z.string().nullable().optional(),
+    blockType: z.literal("logoShowcase"),
+    eyebrow: z.string().nullable().optional(),
+    sectionTag: z.string().nullable().optional(),
+    heading: z.string().nullable().optional(),
+    description: z.string().nullable().optional(),
+    logos: z
+      .array(
+        z.object({
+          id: z.string().nullable().optional(),
+          name: z.string(),
+          categoryTag: z.string().nullable().optional(),
+          href: z.string().nullable().optional(),
+          logo: z.union([z.string(), cmsMediaSchema]),
+        })
+      )
+      .nullable()
+      .optional(),
+  })
+  .passthrough();
+
+export const cmsPageVideoSectionBlockSchema = z
+  .object({
+    id: z.string().nullable().optional(),
+    blockName: z.string().nullable().optional(),
+    blockType: z.literal("videoSection"),
+    eyebrow: z.string().nullable().optional(),
+    sectionTag: z.string().nullable().optional(),
+    heading: z.string(),
+    description: z.string().nullable().optional(),
+    sourceType: z.enum(["external", "media"]).nullable().optional(),
+    durationLabel: z.string().nullable().optional(),
+    externalVideoUrl: z.string().nullable().optional(),
+    videoMedia: z.union([z.string(), cmsMediaSchema]).nullable().optional(),
+    posterDesktop: z.union([z.string(), cmsMediaSchema]).nullable().optional(),
+    posterMobile: z.union([z.string(), cmsMediaSchema]).nullable().optional(),
+    transcriptSummary: z.string().nullable().optional(),
+  })
+  .passthrough();
+
 export const cmsPageSectionBlockSchema = z.discriminatedUnion("blockType", [
   cmsPageHeroSectionBlockSchema,
   cmsPageRichContentBlockSchema,
+  cmsPageImageTextSectionBlockSchema,
+  cmsPageImageGalleryBlockSchema,
+  cmsPageServicesShowcaseBlockSchema,
   cmsPageFeatureGridBlockSchema,
   cmsPageProcessStepsBlockSchema,
   cmsPageComparisonTableBlockSchema,
   cmsPagePrincipleRowsBlockSchema,
+  cmsPageStatisticsSectionBlockSchema,
+  cmsPageTestimonialsSectionBlockSchema,
   cmsPageCaseShowcaseBlockSchema,
+  cmsPagePricingSectionBlockSchema,
   cmsPageFaqSectionBlockSchema,
+  cmsPageLogoShowcaseBlockSchema,
+  cmsPageVideoSectionBlockSchema,
   cmsPageMediaShowcaseBlockSchema,
   cmsPageCallToActionBlockSchema,
   cmsPageNewsletterSectionBlockSchema,
@@ -842,6 +1085,7 @@ export const cmsPageSchema = z
     publishedAt: z.string().nullable().optional(),
     updatedAt: z.string().nullable().optional(),
     createdAt: z.string().nullable().optional(),
+    aeo: cmsAeoSchema.nullable().optional(),
     seo: cmsSeoSchema.nullable().optional(),
   })
   .passthrough();
@@ -902,6 +1146,62 @@ export const cmsWebsiteSettingsSchema = z
     defaultSeoTitle: z.string().nullable().optional(),
     defaultSeoDescription: z.string().nullable().optional(),
     defaultOgImage: z.union([z.string(), cmsMediaSchema]).nullable().optional(),
+    defaultTwitterHandle: z.string().nullable().optional(),
+    llmsSummary: z.string().nullable().optional(),
+    headerNavItems: z
+      .array(
+        z.object({
+          id: z.string().nullable().optional(),
+          label: z.string(),
+          href: z.string(),
+          navType: z
+            .enum(["link", "services-megamenu", "dropdown"])
+            .nullable()
+            .optional(),
+          external: z.boolean().nullable().optional(),
+          dropdownItems: z
+            .array(
+              z.object({
+                id: z.string().nullable().optional(),
+                label: z.string(),
+                href: z.string(),
+                badge: z.string().nullable().optional(),
+                description: z.string().nullable().optional(),
+              })
+            )
+            .nullable()
+            .optional(),
+        })
+      )
+      .nullable()
+      .optional(),
+    headerCta: z
+      .object({
+        label: z.string().nullable().optional(),
+        href: z.string().nullable().optional(),
+      })
+      .nullable()
+      .optional(),
+    footerColumns: z
+      .array(
+        z.object({
+          id: z.string().nullable().optional(),
+          heading: z.string(),
+          links: z
+            .array(
+              z.object({
+                id: z.string().nullable().optional(),
+                label: z.string(),
+                href: z.string(),
+                external: z.boolean().nullable().optional(),
+              })
+            )
+            .nullable()
+            .optional(),
+        })
+      )
+      .nullable()
+      .optional(),
     footerText: z.string().nullable().optional(),
     legalLinks: z
       .array(

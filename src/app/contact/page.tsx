@@ -10,6 +10,11 @@ import {
   getPageBySlugFromSource,
   getSiteConfigFromSource,
 } from "@/lib/cms";
+import {
+  buildBreadcrumbJsonLd,
+  buildProfessionalServiceJsonLd,
+  buildWebPageJsonLd,
+} from "@/lib/seo/jsonld";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 
 const CONTACT_FALLBACK_TITLE =
@@ -43,41 +48,38 @@ export default async function ContactPage() {
   const nextStepsSection = findPageBlock(page, "processSteps");
   const closingSection = findPageBlock(page, "callToAction");
 
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "ContactPage",
+  const contactPageJsonLd = buildWebPageJsonLd({
+    pageType: "ContactPage",
+    pathname: "/contact",
+    canonicalOverride: page?.seoMeta?.canonicalUrl,
     name: `Contact ${siteConfig.name}`,
-    description:
-      page?.summary || CONTACT_FALLBACK_DESCRIPTION,
-    url: `${siteConfig.url}/contact`,
-    mainEntity: {
-      "@type": "Organization",
-      name: siteConfig.name,
-      url: siteConfig.url,
-      email: siteConfig.contact.email,
-      contactPoint: {
-        "@type": "ContactPoint",
-        contactType: "customer service",
-        telephone: siteConfig.contact.phoneLink,
-        email: siteConfig.contact.email,
-      },
-      address: {
-        "@type": "PostalAddress",
-        streetAddress: siteConfig.studio.address,
-        addressLocality: siteConfig.studio.city || "Surat",
-        addressRegion: "Gujarat",
-        addressCountry: "IN",
-      },
-    },
-  };
+    description: page?.summary || CONTACT_FALLBACK_DESCRIPTION,
+    datePublished: page?.publishedAt,
+    dateModified: page?.updatedAt,
+    hasBreadcrumb: true,
+    mainEntity: buildProfessionalServiceJsonLd(siteConfig),
+  });
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd(
+    [
+      { name: "Home", path: "/" },
+      { name: "Contact", path: "/contact" },
+    ],
+    "/contact"
+  );
 
   return (
     <main className="relative min-h-screen bg-[#08090B] text-primary-text selection:bg-[#0CC0FD]/30 selection:text-white">
       {/* Schema.org Structured Data */}
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(contactPageJsonLd) }}
       />
+      {breadcrumbJsonLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+        />
+      )}
 
       {/* SECTION 01 — CONTACT HERO */}
       <ContactHero section={heroSection} site={siteConfig} />

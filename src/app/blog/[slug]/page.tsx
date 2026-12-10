@@ -14,6 +14,7 @@ import {
   buildBlogPostingJsonLd,
   buildBreadcrumbJsonLd,
   buildFaqPageJsonLd,
+  buildWebPageJsonLd,
 } from "@/lib/seo/jsonld";
 import { ArticleHeader } from "@/components/blog/article-header";
 import { ArticleContent } from "@/components/blog/article-content";
@@ -81,16 +82,35 @@ export default async function BlogArticlePage({ params }: PageProps) {
     article,
     siteConfig,
   });
+  const blogWebPageJsonLd = buildWebPageJsonLd({
+    pathname: `/blog/${article.slug}`,
+    canonicalOverride: article.seoMeta?.canonicalUrl,
+    name: article.seoMeta?.seoTitle || `${article.title} — ${siteConfig.name}`,
+    description: article.seoMeta?.metaDescription || article.excerpt,
+    datePublished: article.publishedAt,
+    dateModified: article.updatedAt || article.publishedAt,
+    hasBreadcrumb: true,
+    mainEntity: {
+      "@id": String(blogPostingJsonLd["@id"]),
+    },
+  });
   const faqPageJsonLd = buildFaqPageJsonLd(article.faqs);
-  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
-    { name: "Home", path: "/" },
-    { name: "Blog", path: "/blog" },
-    { name: article.title, path: `/blog/${article.slug}` },
-  ]);
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd(
+    [
+      { name: "Home", path: "/" },
+      { name: "Blog", path: "/blog" },
+      { name: article.title, path: `/blog/${article.slug}` },
+    ],
+    `/blog/${article.slug}`
+  );
 
   return (
     <main className="relative min-h-screen bg-[#08090B] text-primary-text selection:bg-[#0CC0FD]/30 selection:text-white overflow-x-hidden">
       {/* Schema.org Structured Data */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(blogWebPageJsonLd) }}
+      />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(blogPostingJsonLd) }}

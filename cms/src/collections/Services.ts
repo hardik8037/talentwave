@@ -13,7 +13,10 @@ import {
   createCollectionAuditAfterChangeHook,
   createCollectionAuditAfterDeleteHook,
 } from "@/lib/audit/logger";
-import { createPublishDispatchAfterChangeHook } from "@/lib/publishing/dispatch";
+import {
+  createPublishDispatchAfterChangeHook,
+  createPublishDispatchAfterDeleteHook,
+} from "@/lib/publishing/dispatch";
 import {
   createEditorialBeforeChangeHook,
   createPublicReadDefaultDepthHook,
@@ -22,6 +25,7 @@ import { createLegacyIdField } from "@/fields/legacy";
 import { createSlugField } from "@/fields/slug";
 import { createEditorialFields } from "@/fields/editorial";
 import { createSeoField } from "@/fields/seo";
+import { createAeoField } from "@/fields/aeo";
 import { cmsRichTextEditor } from "@/lib/lexical/editor";
 
 function createSectionIntroGroup(
@@ -93,7 +97,10 @@ export const Services: CollectionConfig = {
       createCollectionAuditAfterChangeHook("Service"),
       createPublishDispatchAfterChangeHook("services"),
     ],
-    afterDelete: [createCollectionAuditAfterDeleteHook("Service")],
+    afterDelete: [
+      createCollectionAuditAfterDeleteHook("Service"),
+      createPublishDispatchAfterDeleteHook("services"),
+    ],
   },
   fields: [
     {
@@ -480,6 +487,7 @@ export const Services: CollectionConfig = {
         position: "sidebar",
       },
     },
+    createAeoField({ includeContentType: false }),
     ...createEditorialFields(),
     createSeoField(),
   ],

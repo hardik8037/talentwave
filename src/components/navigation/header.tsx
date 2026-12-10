@@ -6,11 +6,20 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { ChevronDown, Menu, X, ArrowRight } from "lucide-react";
 import { MAIN_NAV_ITEMS, type ServiceCategory } from "@/data/navigation";
-import type { CmsMappedSiteConfig } from "@/lib/cms";
+import type { CmsHeaderNavItem, CmsMappedSiteConfig } from "@/lib/cms";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { MegaMenu } from "@/components/navigation/mega-menu";
 import { MobileNav } from "@/components/navigation/mobile-nav";
 import { cn } from "@/lib/utils";
+
+const FALLBACK_NAV_ITEMS: CmsHeaderNavItem[] = MAIN_NAV_ITEMS.map((item) => ({
+  label: item.label,
+  href: item.href,
+  navType: item.hasMegaMenu ? "services-megamenu" : "link",
+  external: item.external === true,
+  dropdownItems: [],
+}));
 
 interface HeaderProps {
   serviceCategories?: ServiceCategory[];
@@ -23,16 +32,29 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   const pathname = usePathname();
   const [isMegaMenuOpen, setIsMegaMenuOpen] = React.useState(false);
+  const [openDropdownKey, setOpenDropdownKey] = React.useState<string | null>(null);
   const [isMobileNavOpen, setIsMobileNavOpen] = React.useState(false);
   const [isScrolled, setIsScrolled] = React.useState(false);
   const [isHeaderVisible, setIsHeaderVisible] = React.useState(true);
   const timeoutRef = React.useRef<NodeJS.Timeout | null>(null);
+  const dropdownTimeoutRef = React.useRef<NodeJS.Timeout | null>(null);
   const mobileTriggerRef = React.useRef<HTMLButtonElement>(null);
   const headerRef = React.useRef<HTMLElement>(null);
   const isScrolledRef = React.useRef(false);
   const isHeaderVisibleRef = React.useRef(true);
   const lastScrollYRef = React.useRef(0);
   const scrollAccumulatorRef = React.useRef(0);
+
+  const navItems = React.useMemo(() => {
+    const cmsItems = site?.navigation?.headerNavItems;
+    return cmsItems && cmsItems.length > 0 ? cmsItems : FALLBACK_NAV_ITEMS;
+  }, [site?.navigation?.headerNavItems]);
+
+  const headerCta = React.useMemo(() => {
+    const label = site?.navigation?.headerCta?.label?.trim() || "Start a Project";
+    const href = site?.navigation?.headerCta?.href?.trim() || "/contact";
+    return { label, href };
+  }, [site?.navigation?.headerCta]);
 
   // Detect scroll direction & depth: blend cleanly at top, liquid-glass when scrolled up, hide on down-scroll
   React.useEffect(() => {
@@ -94,8 +116,16 @@ export const Header: React.FC<HeaderProps> = ({
   // Close menus on route change
   React.useEffect(() => {
     setIsMegaMenuOpen(false);
+    setOpenDropdownKey(null);
     setIsMobileNavOpen(false);
   }, [pathname]);
+
+  React.useEffect(() => {
+    return () => {
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+      if (dropdownTimeoutRef.current) clearTimeout(dropdownTimeoutRef.current);
+    };
+  }, []);
 
   // Clean close handler
   const handleCloseMegaMenu = React.useCallback(() => {
@@ -112,6 +142,7 @@ export const Header: React.FC<HeaderProps> = ({
       clearTimeout(timeoutRef.current);
       timeoutRef.current = null;
     }
+    setOpenDropdownKey(null);
     setIsMegaMenuOpen(true);
   }, []);
 
@@ -124,14 +155,39 @@ export const Header: React.FC<HeaderProps> = ({
     }, 250);
   }, []);
 
-  // Hovering other nav items gently closes the mega menu
+  const handleMouseEnterDropdown = React.useCallback((key: string) => {
+    if (dropdownTimeoutRef.current) {
+      clearTimeout(dropdownTimeoutRef.current);
+      dropdownTimeoutRef.current = null;
+    }
+    setIsMegaMenuOpen(false);
+    setOpenDropdownKey(key);
+  }, []);
+
+  const handleMouseLeaveDropdown = React.useCallback(() => {
+    if (dropdownTimeoutRef.current) {
+      clearTimeout(dropdownTimeoutRef.current);
+    }
+    dropdownTimeoutRef.current = setTimeout(() => {
+      setOpenDropdownKey(null);
+    }, 220);
+  }, []);
+
+  // Hovering other nav items gently closes open dropdowns
   const handleMouseEnterOtherNav = () => {
     if (isMegaMenuOpen) {
       handleCloseMegaMenu();
     }
+    if (openDropdownKey) {
+      setOpenDropdownKey(null);
+    }
   };
 
-  const keepHeaderShown = isHeaderVisible || isMobileNavOpen || isMegaMenuOpen;
+  const keepHeaderShown =
+    isHeaderVisible ||
+    isMobileNavOpen ||
+    isMegaMenuOpen ||
+    openDropdownKey !== null;
 
   return (
     <header
@@ -178,13 +234,14 @@ export const Header: React.FC<HeaderProps> = ({
 
           {/* Desktop Navigation Links (Center / Right) */}
           <nav className="hidden lg:flex items-center gap-2 xl:gap-3" aria-label="Main Navigation">
-            {MAIN_NAV_ITEMS.map((item) => {
+            {navItems.map((item) => {
+              const itemKey = `${item.label}-${item.href}`;
               const isActive = !item.external && pathname === item.href;
 
-              if (item.hasMegaMenu) {
+              if (item.navType === "services-megamenu") {
                 return (
                   <div
-                    key={item.href}
+                    key={itemKey}
                     className="relative py-2.5 -my-2.5 flex items-center"
                     onMouseEnter={handleMouseEnterServices}
                     onMouseLeave={handleMouseLeaveServices}
@@ -223,11 +280,81 @@ export const Header: React.FC<HeaderProps> = ({
                 );
               }
 
+              if (item.navType === "dropdown" && item.dropdownItems.length > 0) {
+                const isDropdownOpen = openDropdownKey === itemKey;
+                return (
+                  <div
+                    key={itemKey}
+                    className="relative py-2.5 -my-2.5 flex items-center"
+                    onMouseEnter={() => handleMouseEnterDropdown(itemKey)}
+                    onMouseLeave={handleMouseLeaveDropdown}
+                  >
+                    <Link
+                      href={item.href}
+                      onClick={() => setOpenDropdownKey(null)}
+                      aria-expanded={isDropdownOpen}
+                      aria-haspopup="true"
+                      className={cn(
+                        "inline-flex items-center gap-2 px-4.5 py-2.5 rounded-full font-display text-[15px] xl:text-[16px] font-medium transition-all duration-200 cursor-pointer select-none",
+                        isDropdownOpen || isActive
+                          ? "text-cyan liquid-glass-subtle border border-cyan/35 shadow-[0_0_16px_rgba(12,192,253,0.18)]"
+                          : "text-secondary-text hover:text-primary-text hover:bg-white/[0.05] border border-transparent"
+                      )}
+                    >
+                      <span>{item.label}</span>
+                      <ChevronDown
+                        className={cn(
+                          "w-4 h-4 transition-transform duration-200",
+                          isDropdownOpen && "rotate-180 text-cyan"
+                        )}
+                      />
+                    </Link>
+
+                    {isDropdownOpen ? (
+                      <div
+                        role="region"
+                        aria-label={`${item.label} submenu`}
+                        className="absolute top-full left-1/2 -translate-x-1/2 pt-3 z-50 w-72 animate-in fade-in slide-in-from-top-1 duration-150"
+                      >
+                        <div className="relative rounded-2xl bg-[#0A0D12]/98 backdrop-blur-2xl border border-white/[0.12] shadow-[0_24px_64px_rgba(0,0,0,0.85),0_0_24px_rgba(12,192,253,0.06)] p-2.5 space-y-1">
+                          {item.dropdownItems.map((sub) => (
+                            <Link
+                              key={`${sub.label}-${sub.href}`}
+                              href={sub.href}
+                              onClick={() => setOpenDropdownKey(null)}
+                              className="group block px-3 py-2.5 rounded-xl transition-colors hover:bg-white/[0.06]"
+                            >
+                              <div className="flex items-center gap-2">
+                                <span className="font-display text-sm font-semibold text-primary-text group-hover:text-cyan transition-colors">
+                                  {sub.label}
+                                </span>
+                                {sub.badge ? (
+                                  <Badge variant="cyan" size="sm" className="text-[10px] px-1.5 py-0 h-4">
+                                    {sub.badge}
+                                  </Badge>
+                                ) : null}
+                              </div>
+                              {sub.description ? (
+                                <p className="font-body text-xs text-secondary-text/75 leading-snug mt-0.5 line-clamp-2">
+                                  {sub.description}
+                                </p>
+                              ) : null}
+                            </Link>
+                          ))}
+                        </div>
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              }
+
               if (item.external) {
                 return (
                   <a
-                    key={item.href}
+                    key={itemKey}
                     href={item.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
                     onMouseEnter={handleMouseEnterOtherNav}
                     className="relative px-4.5 py-2.5 rounded-full font-display text-[15px] xl:text-[16px] font-medium transition-all duration-200 select-none text-secondary-text hover:text-primary-text hover:bg-white/[0.05] border border-transparent"
                   >
@@ -238,7 +365,7 @@ export const Header: React.FC<HeaderProps> = ({
 
               return (
                 <Link
-                  key={item.href}
+                  key={itemKey}
                   href={item.href}
                   onMouseEnter={handleMouseEnterOtherNav}
                   className={cn(
@@ -257,7 +384,7 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Actions: Start a Project CTA & Mobile Hamburger (Right) */}
           <div className="flex items-center gap-3.5">
             <Link
-              href="/contact"
+              href={headerCta.href}
               onMouseEnter={handleMouseEnterOtherNav}
               className="hidden sm:inline-flex"
             >
@@ -267,7 +394,7 @@ export const Header: React.FC<HeaderProps> = ({
                 className="px-6 py-2.5 text-sm font-semibold shadow-[0_0_24px_rgba(12,192,253,0.28)]"
                 rightIcon={<ArrowRight className="w-4 h-4" />}
               >
-                Start a Project
+                {headerCta.label}
               </Button>
             </Link>
 

@@ -9,12 +9,16 @@ import {
   createCollectionAuditAfterChangeHook,
   createCollectionAuditAfterDeleteHook,
 } from "@/lib/audit/logger";
-import { createPublishDispatchAfterChangeHook } from "@/lib/publishing/dispatch";
+import {
+  createPublishDispatchAfterChangeHook,
+  createPublishDispatchAfterDeleteHook,
+} from "@/lib/publishing/dispatch";
 import { createEditorialBeforeChangeHook } from "@/lib/workflow/editorial";
 import { createLegacyIdField } from "@/fields/legacy";
 import { createSlugField } from "@/fields/slug";
 import { createEditorialFields } from "@/fields/editorial";
 import { createSeoField } from "@/fields/seo";
+import { BLOG_AEO_CONTENT_TYPE_OPTIONS, createAeoField } from "@/fields/aeo";
 import { cmsRichTextEditor } from "@/lib/lexical/editor";
 import { validateSafeHref } from "@/lib/validation/urls";
 
@@ -45,7 +49,10 @@ export const BlogPosts: CollectionConfig = {
       createCollectionAuditAfterChangeHook("Blog Post"),
       createPublishDispatchAfterChangeHook("blog-posts"),
     ],
-    afterDelete: [createCollectionAuditAfterDeleteHook("Blog Post")],
+    afterDelete: [
+      createCollectionAuditAfterDeleteHook("Blog Post"),
+      createPublishDispatchAfterDeleteHook("blog-posts"),
+    ],
   },
   fields: [
     {
@@ -254,6 +261,11 @@ export const BlogPosts: CollectionConfig = {
         position: "sidebar",
       },
     },
+    createAeoField({
+      includeContentType: true,
+      contentTypeDefault: "editorial",
+      contentTypeOptions: BLOG_AEO_CONTENT_TYPE_OPTIONS,
+    }),
     ...createEditorialFields(),
     createSeoField(),
   ],

@@ -10,6 +10,7 @@ import { type ServiceCategory } from "../../data/navigation";
 import { SERVICES_DATA, type ServiceItemData } from "../../data/services";
 import mediaManifest from "./media-manifest.json";
 import type {
+  CmsAeo,
   CmsBlogCategory,
   CmsBlogPost,
   CmsLexicalNode,
@@ -36,14 +37,66 @@ interface MediaManifestShape {
 
 const typedMediaManifest = mediaManifest as MediaManifestShape;
 
+export interface CmsAeoReference {
+  label: string;
+  url: string;
+}
+
+export interface CmsAeoData {
+  contentType: string | null;
+  directAnswer: string | null;
+  keyTakeaways: string[];
+  reviewedBy: string | null;
+  lastVerifiedAt: string | null;
+  references: CmsAeoReference[];
+}
+
+export interface CmsNavDropdownItem {
+  label: string;
+  href: string;
+  description: string | null;
+  badge: string | null;
+}
+
+export interface CmsHeaderNavItem {
+  label: string;
+  href: string;
+  navType: "link" | "services-megamenu" | "dropdown";
+  external: boolean;
+  dropdownItems: CmsNavDropdownItem[];
+}
+
+export interface CmsFooterColumn {
+  heading: string;
+  links: Array<{
+    label: string;
+    href: string;
+    external: boolean;
+  }>;
+}
+
+export interface CmsNavigationConfig {
+  headerNavItems: CmsHeaderNavItem[];
+  headerCta: {
+    label: string;
+    href: string;
+  };
+  footerColumns: CmsFooterColumn[];
+}
+
 export interface CmsMappedService extends ServiceItemData {
+  cmsId?: string;
+  updatedAt?: string | null;
+  publishedAt?: string | null;
   cmsSeo?: CmsSeo | null;
+  aeo?: CmsAeoData | null;
   fullDescriptionLexical?: CmsLexicalState | null;
 }
 
 export interface CmsMappedBlogArticle extends BlogArticle {
   lexicalContent?: CmsLexicalState | null;
   seoMeta?: CmsSeo | null;
+  aeo?: CmsAeoData | null;
   tags?: string[];
 }
 
@@ -62,6 +115,9 @@ export interface CmsMappedSiteConfig extends SiteConfig {
   defaultSeoTitle: string;
   defaultSeoDescription: string;
   defaultOgImageUrl: string | null;
+  defaultTwitterHandle: string | null;
+  llmsSummary: string | null;
+  navigation: CmsNavigationConfig;
 }
 
 export interface CmsMappedPage {
@@ -77,6 +133,7 @@ export interface CmsMappedPage {
   legalMeta: CmsPageLegalMeta | null;
   contentLexical: CmsLexicalState | null;
   sections: CmsPageSectionBlock[];
+  aeo: CmsAeoData | null;
   seoMeta: CmsSeo | null;
 }
 
@@ -149,6 +206,66 @@ function normalizePhoneLink(rawPhone: string | null | undefined): string {
     return `tel:+91${digits}`;
   }
   return `tel:+${digits}`;
+}
+
+/**
+ * Validates public href targets (`/...`, `#...`, `http://`, `https://`, `mailto:`, `tel:`),
+ * rejecting `javascript:`, `data:`, and protocol-relative `//` URLs.
+ */
+export function sanitizeCmsHref(rawHref: string | null | undefined): string | null {
+  const candidate = nonEmpty(rawHref);
+  if (!candidate) {
+    return null;
+  }
+  if (candidate.startsWith("#")) {
+    return candidate;
+  }
+  if (candidate.startsWith("/") && !candidate.startsWith("//")) {
+    return candidate;
+  }
+  try {
+    const parsed = new URL(candidate);
+    if (
+      parsed.protocol === "https:" ||
+      parsed.protocol === "http:" ||
+      parsed.protocol === "mailto:" ||
+      parsed.protocol === "tel:"
+    ) {
+      return candidate;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function mapCmsAeo(raw: CmsAeo | null | undefined): CmsAeoData | null {
+  if (!raw) {
+    return null;
+  }
+  const directAnswer = nonEmpty(raw.directAnswer) ?? null;
+  const keyTakeaways = (raw.keyTakeaways ?? [])
+    .map((item) => nonEmpty(item?.text))
+    .filter((t): t is string => Boolean(t));
+  const references = (raw.references ?? [])
+    .map((ref) => {
+      const label = nonEmpty(ref?.label);
+      const url = sanitizeCmsHref(ref?.url);
+      if (!label || !url) {
+        return null;
+      }
+      return { label, url };
+    })
+    .filter((r): r is CmsAeoReference => r !== null);
+
+  return {
+    contentType: nonEmpty(raw.contentType) ?? null,
+    directAnswer,
+    keyTakeaways,
+    reviewedBy: nonEmpty(raw.reviewedBy) ?? null,
+    lastVerifiedAt: nonEmpty(raw.lastVerifiedAt) ?? null,
+    references,
+  };
 }
 
 /**
@@ -506,7 +623,11 @@ export function mapCmsServiceToServiceItem(
         .filter(Boolean),
     },
     relatedServices: resolvedRelatedServices,
+    cmsId: String(doc.id),
+    updatedAt: nonEmpty(doc.updatedAt) ?? null,
+    publishedAt: nonEmpty(doc.publishedAt) ?? null,
     cmsSeo: doc.seo ?? null,
+    aeo: mapCmsAeo(doc.aeo),
     fullDescriptionLexical: doc.fullDescription ?? null,
   };
 }
@@ -671,6 +792,7 @@ export function mapCmsBlogPostToArticle(
     relatedSlugs,
     lexicalContent: doc.content ?? null,
     seoMeta: doc.seo ?? null,
+    aeo: mapCmsAeo(doc.aeo),
     tags: (doc.tags ?? []).map((t) => t.tag).filter(Boolean),
   };
 }
@@ -844,6 +966,74 @@ export function mapCmsWebsiteSettingsToSiteConfig(
       nonEmpty(doc.siteDescription) ??
       siteConfig.description,
     defaultOgImageUrl: defaultOgImageUrl || null,
+    defaultTwitterHandle: nonEmpty(doc.defaultTwitterHandle) ?? null,
+    llmsSummary: nonEmpty(doc.llmsSummary) ?? null,
+    navigation: {
+      headerNavItems: (doc.headerNavItems ?? [])
+        .map((item): CmsHeaderNavItem | null => {
+          const label = nonEmpty(item.label);
+          const href = sanitizeCmsHref(item.href);
+          if (!label || !href) {
+            return null;
+          }
+          const navType: CmsHeaderNavItem["navType"] =
+            item.navType === "services-megamenu" || item.navType === "dropdown"
+              ? item.navType
+              : "link";
+          return {
+            label,
+            href,
+            navType,
+            external: item.external === true,
+            dropdownItems: (item.dropdownItems ?? [])
+              .map((sub): CmsNavDropdownItem | null => {
+                const subLabel = nonEmpty(sub.label);
+                const subHref = sanitizeCmsHref(sub.href);
+                if (!subLabel || !subHref) {
+                  return null;
+                }
+                return {
+                  label: subLabel,
+                  href: subHref,
+                  description: nonEmpty(sub.description) ?? null,
+                  badge: nonEmpty(sub.badge) ?? null,
+                };
+              })
+              .filter((x): x is CmsNavDropdownItem => x !== null),
+          };
+        })
+        .filter((x): x is CmsHeaderNavItem => x !== null),
+      headerCta: {
+        label: nonEmpty(doc.headerCta?.label) ?? "Start a Project",
+        href: sanitizeCmsHref(doc.headerCta?.href) ?? "/contact",
+      },
+      footerColumns: (doc.footerColumns ?? [])
+        .map((col): CmsFooterColumn | null => {
+          const heading = nonEmpty(col.heading);
+          if (!heading) {
+            return null;
+          }
+          const links = (col.links ?? [])
+            .map((lnk) => {
+              const label = nonEmpty(lnk.label);
+              const href = sanitizeCmsHref(lnk.href);
+              if (!label || !href) {
+                return null;
+              }
+              return {
+                label,
+                href,
+                external: lnk.external === true,
+              };
+            })
+            .filter(
+              (x): x is { label: string; href: string; external: boolean } =>
+                x !== null
+            );
+          return { heading, links };
+        })
+        .filter((x): x is CmsFooterColumn => x !== null),
+    },
   };
 }
 
@@ -867,6 +1057,7 @@ export function mapCmsPageToViewModel(doc: CmsPage): CmsMappedPage {
     legalMeta: doc.legalMeta ?? null,
     contentLexical: doc.content ?? null,
     sections: Array.isArray(doc.sections) ? doc.sections : [],
+    aeo: mapCmsAeo(doc.aeo),
     seoMeta: doc.seo ?? null,
   };
 }

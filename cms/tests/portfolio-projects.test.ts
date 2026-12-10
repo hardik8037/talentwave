@@ -108,7 +108,7 @@ describe("PortfolioProjects Collection, Security, Migration & Dispatch Isolation
     await payload.destroy();
   });
 
-  test("registers PortfolioProjects collection cleanly in Payload with all 11 seeded brands published", async () => {
+  test("registers PortfolioProjects collection cleanly in Payload with all 16 seeded brands published in order", async () => {
     assert.equal(PortfolioProjects.slug, "portfolio-projects");
 
     const seededRes = await payload.find({
@@ -116,16 +116,29 @@ describe("PortfolioProjects Collection, Security, Migration & Dispatch Isolation
       where: {
         legacyId: { in: PORTFOLIO_SEED_PROJECTS.map((item) => item.legacyId) },
       },
+      sort: "displayOrder",
       limit: 50,
       overrideAccess: true,
     });
-    assert.equal(seededRes.docs.length, 11);
+    assert.equal(seededRes.docs.length, 16);
+    assert.deepEqual(
+      seededRes.docs.slice(0, 6).map((d) => d.clientName),
+      [
+        "MRP Shop",
+        "Ganga Fashions",
+        "ATV Bike India",
+        "Norbu.ai",
+        "Craftkriti",
+        "Hotel VD Rooms",
+      ]
+    );
+    assert.equal(seededRes.docs[5].displayOrder, 1);
 
     const dryRunReport = await runPortfolioProjectsMigration(payload, {
       execute: false,
     });
     assert.equal(dryRunReport.mode, "dry-run");
-    assert.equal(dryRunReport.summary.skipped, 11);
+    assert.equal(dryRunReport.summary.skipped, 16);
     assert.equal(dryRunReport.summary.mediaReused, 13);
   });
 

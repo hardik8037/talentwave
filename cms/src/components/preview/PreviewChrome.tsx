@@ -30,12 +30,13 @@ import {
   renderSocialGlyph,
 } from "./PreviewPrimitives";
 
-const MAIN_NAV_ITEMS = [
-  { label: "Home", href: "/" },
-  { label: "Services", href: "/services", hasMegaMenu: true },
-  { label: "About", href: "/about" },
-  { label: "Blog", href: "/blog" },
-  { label: "Contact", href: "/contact" },
+const DEFAULT_NAV_ITEMS = [
+  { label: "Home", href: "/", navType: "link" as const, external: false, dropdownItems: [] },
+  { label: "Services", href: "/services", navType: "services-megamenu" as const, external: false, dropdownItems: [] },
+  { label: "Work", href: "https://work.talentwavedigital.com", navType: "link" as const, external: true, dropdownItems: [] },
+  { label: "About", href: "/about", navType: "link" as const, external: false, dropdownItems: [] },
+  { label: "Blog", href: "/blog", navType: "link" as const, external: false, dropdownItems: [] },
+  { label: "Contact", href: "/contact", navType: "link" as const, external: false, dropdownItems: [] },
 ];
 
 const FOOTER_COMPANY_LINKS = [
@@ -124,6 +125,7 @@ export function PreviewHeader({
   siteOrigin: string;
 }) {
   const [isMegaMenuOpen, setIsMegaMenuOpen] = React.useState(false);
+  const [openDropdownKey, setOpenDropdownKey] = React.useState<string | null>(null);
   const [isMobileNavOpen, setIsMobileNavOpen] = React.useState(false);
   const [isScrolled, setIsScrolled] = React.useState(false);
 
@@ -169,11 +171,14 @@ export function PreviewHeader({
             className="hidden lg:flex items-center gap-2 xl:gap-3"
             aria-label="Main Navigation"
           >
-            {MAIN_NAV_ITEMS.map((item) => {
-              if (item.hasMegaMenu) {
+            {(site.navigation.headerNavItems.length > 0
+              ? site.navigation.headerNavItems
+              : DEFAULT_NAV_ITEMS
+            ).map((item) => {
+              if (item.navType === "services-megamenu") {
                 return (
                   <div
-                    key={item.href}
+                    key={`${item.label}-${item.href}`}
                     className="relative py-2.5 -my-2.5 flex items-center"
                     onMouseEnter={() => setIsMegaMenuOpen(true)}
                     onMouseLeave={() => setIsMegaMenuOpen(false)}
@@ -232,9 +237,64 @@ export function PreviewHeader({
                 );
               }
 
+              if (item.navType === "dropdown" && item.dropdownItems.length > 0) {
+                const key = `${item.label}-${item.href}`;
+                const isOpen = openDropdownKey === key;
+                return (
+                  <div
+                    key={key}
+                    className="relative py-2.5 -my-2.5 flex items-center"
+                    onMouseEnter={() => setOpenDropdownKey(key)}
+                    onMouseLeave={() => setOpenDropdownKey(null)}
+                  >
+                    <PreviewSiteLink
+                      href={item.href}
+                      siteOrigin={siteOrigin}
+                      className={cn(
+                        "inline-flex items-center gap-2 px-4 py-2.5 rounded-full font-display text-[15px] xl:text-[16px] font-medium transition-all duration-200 select-none",
+                        isOpen
+                          ? "text-cyan liquid-glass-subtle border border-cyan/35"
+                          : "text-secondary-text hover:text-primary-text hover:bg-white/[0.05] border border-transparent",
+                      )}
+                    >
+                      <span>{item.label}</span>
+                      <ChevronDown
+                        className={cn(
+                          "w-4 h-4 transition-transform duration-200",
+                          isOpen && "rotate-180 text-cyan",
+                        )}
+                      />
+                    </PreviewSiteLink>
+                    {isOpen ? (
+                      <div className="absolute top-full left-1/2 -translate-x-1/2 pt-3 w-72 z-50">
+                        <div className="liquid-glass-premium rounded-2xl p-2.5 space-y-1 border border-white/[0.12]">
+                          {item.dropdownItems.map((sub) => (
+                            <PreviewSiteLink
+                              key={`${sub.label}-${sub.href}`}
+                              href={sub.href}
+                              siteOrigin={siteOrigin}
+                              className="group block px-3 py-2.5 rounded-xl hover:bg-white/[0.06] transition-colors"
+                            >
+                              <span className="font-display text-sm font-semibold text-primary-text group-hover:text-cyan block">
+                                {sub.label}
+                              </span>
+                              {sub.description ? (
+                                <span className="font-body text-xs text-tertiary-text line-clamp-2 block mt-0.5">
+                                  {sub.description}
+                                </span>
+                              ) : null}
+                            </PreviewSiteLink>
+                          ))}
+                        </div>
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              }
+
               return (
                 <PreviewSiteLink
-                  key={item.href}
+                  key={`${item.label}-${item.href}`}
                   href={item.href}
                   siteOrigin={siteOrigin}
                   className="px-4 py-2.5 rounded-full font-display text-[15px] xl:text-[16px] font-medium text-secondary-text hover:text-primary-text hover:bg-white/[0.05] border border-transparent transition-all duration-200 select-none"
@@ -247,7 +307,7 @@ export function PreviewHeader({
 
           <div className="flex items-center gap-3.5">
             <PreviewSiteLink
-              href="/contact"
+              href={site.navigation.headerCta.href || "/contact"}
               siteOrigin={siteOrigin}
               className="hidden sm:inline-flex"
             >
@@ -257,7 +317,7 @@ export function PreviewHeader({
                 className="px-6 py-2.5 text-sm font-semibold shadow-[0_0_24px_rgba(12,192,253,0.28)]"
                 rightIcon={<ArrowRight className="w-4 h-4" />}
               >
-                Start a Project
+                {site.navigation.headerCta.label || "Start a Project"}
               </Button>
             </PreviewSiteLink>
 
@@ -281,9 +341,12 @@ export function PreviewHeader({
       {isMobileNavOpen ? (
         <div className="lg:hidden absolute top-full inset-x-0 bg-[#08090B] border-b border-white/[0.08] p-6 space-y-4">
           <nav aria-label="Mobile Navigation" className="flex flex-col gap-3">
-            {MAIN_NAV_ITEMS.map((item) => (
+            {(site.navigation.headerNavItems.length > 0
+              ? site.navigation.headerNavItems
+              : DEFAULT_NAV_ITEMS
+            ).map((item) => (
               <PreviewSiteLink
-                key={item.href}
+                key={`${item.label}-${item.href}`}
                 href={item.href}
                 siteOrigin={siteOrigin}
                 className="font-display text-lg font-medium text-primary-text hover:text-cyan py-1"
@@ -449,62 +512,93 @@ export function PreviewFooter({
             </div>
           </div>
 
-          <div className="lg:col-span-2 space-y-4">
-            <span className="font-mono text-xs text-cyan uppercase tracking-wider block border-b border-white/[0.08] pb-2 font-semibold">
-              01 / Agency
-            </span>
-            <ul className="space-y-3">
-              {FOOTER_COMPANY_LINKS.map((item) => (
-                <li key={item.href}>
-                  <PreviewSiteLink
-                    href={item.href}
-                    siteOrigin={siteOrigin}
-                    className="font-body text-xs sm:text-[13px] text-secondary-text hover:text-primary-text transition-colors"
-                  >
-                    {item.label}
-                  </PreviewSiteLink>
-                </li>
-              ))}
-            </ul>
-          </div>
+          {site.navigation.footerColumns.length > 0 ? (
+            site.navigation.footerColumns.slice(0, 3).map((col, idx) => (
+              <div
+                key={`${col.heading}-${idx}`}
+                className={cn(
+                  "space-y-4",
+                  idx === 2 ? "lg:col-span-3" : "lg:col-span-2",
+                )}
+              >
+                <span className="font-mono text-xs text-cyan uppercase tracking-wider block border-b border-white/[0.08] pb-2 font-semibold">
+                  {col.heading}
+                </span>
+                <ul className="space-y-3">
+                  {col.links.map((lnk) => (
+                    <li key={`${lnk.label}-${lnk.href}`}>
+                      <PreviewSiteLink
+                        href={lnk.href}
+                        siteOrigin={siteOrigin}
+                        className="font-body text-xs sm:text-[13px] text-secondary-text hover:text-primary-text transition-colors"
+                      >
+                        {lnk.label}
+                      </PreviewSiteLink>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))
+          ) : (
+            <>
+              <div className="lg:col-span-2 space-y-4">
+                <span className="font-mono text-xs text-cyan uppercase tracking-wider block border-b border-white/[0.08] pb-2 font-semibold">
+                  01 / Agency
+                </span>
+                <ul className="space-y-3">
+                  {FOOTER_COMPANY_LINKS.map((item) => (
+                    <li key={item.href}>
+                      <PreviewSiteLink
+                        href={item.href}
+                        siteOrigin={siteOrigin}
+                        className="font-body text-xs sm:text-[13px] text-secondary-text hover:text-primary-text transition-colors"
+                      >
+                        {item.label}
+                      </PreviewSiteLink>
+                    </li>
+                  ))}
+                </ul>
+              </div>
 
-          <div className="lg:col-span-2 space-y-4">
-            <span className="font-mono text-xs text-cyan uppercase tracking-wider block border-b border-white/[0.08] pb-2 font-semibold">
-              02 / Growth
-            </span>
-            <ul className="space-y-3">
-              {growthItems.map((item) => (
-                <li key={item.href}>
-                  <PreviewSiteLink
-                    href={item.href}
-                    siteOrigin={siteOrigin}
-                    className="font-body text-xs sm:text-[13px] text-secondary-text hover:text-primary-text transition-colors"
-                  >
-                    {item.title}
-                  </PreviewSiteLink>
-                </li>
-              ))}
-            </ul>
-          </div>
+              <div className="lg:col-span-2 space-y-4">
+                <span className="font-mono text-xs text-cyan uppercase tracking-wider block border-b border-white/[0.08] pb-2 font-semibold">
+                  02 / Growth
+                </span>
+                <ul className="space-y-3">
+                  {growthItems.map((item) => (
+                    <li key={item.href}>
+                      <PreviewSiteLink
+                        href={item.href}
+                        siteOrigin={siteOrigin}
+                        className="font-body text-xs sm:text-[13px] text-secondary-text hover:text-primary-text transition-colors"
+                      >
+                        {item.title}
+                      </PreviewSiteLink>
+                    </li>
+                  ))}
+                </ul>
+              </div>
 
-          <div className="lg:col-span-3 space-y-4">
-            <span className="font-mono text-xs text-cyan uppercase tracking-wider block border-b border-white/[0.08] pb-2 font-semibold">
-              03 / Creative & Tech
-            </span>
-            <ul className="space-y-3">
-              {creativeAndTechItems.map((item) => (
-                <li key={item.href}>
-                  <PreviewSiteLink
-                    href={item.href}
-                    siteOrigin={siteOrigin}
-                    className="font-body text-xs sm:text-[13px] text-secondary-text hover:text-primary-text transition-colors"
-                  >
-                    {item.title}
-                  </PreviewSiteLink>
-                </li>
-              ))}
-            </ul>
-          </div>
+              <div className="lg:col-span-3 space-y-4">
+                <span className="font-mono text-xs text-cyan uppercase tracking-wider block border-b border-white/[0.08] pb-2 font-semibold">
+                  03 / Creative & Tech
+                </span>
+                <ul className="space-y-3">
+                  {creativeAndTechItems.map((item) => (
+                    <li key={item.href}>
+                      <PreviewSiteLink
+                        href={item.href}
+                        siteOrigin={siteOrigin}
+                        className="font-body text-xs sm:text-[13px] text-secondary-text hover:text-primary-text transition-colors"
+                      >
+                        {item.title}
+                      </PreviewSiteLink>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </>
+          )}
         </div>
 
         <div className="pt-8 border-t border-white/[0.08] flex flex-col sm:flex-row items-center justify-between gap-6 text-xs text-secondary-text">

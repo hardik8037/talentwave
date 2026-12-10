@@ -326,7 +326,7 @@ describe("Talentwave Digital — Phase 5 Website Pages Integration & Publishing 
     assert.equal(inquiry.sourcePage, "/contact");
   });
 
-  test("5. GitHub Actions publish workflow enforces automatic main production deploy, isolated staging, host key pinning, and zero destructive rsync", async () => {
+  test("5. GitHub Actions publish workflow blocks push auto-deploy, enforces manual main production dispatch, isolated staging, host key pinning, and zero destructive rsync", async () => {
     const workflowPath = path.resolve(
       process.cwd(),
       ".github/workflows/publish-static-site.yml"
@@ -379,7 +379,7 @@ describe("Talentwave Digital — Phase 5 Website Pages Integration & Publishing 
 
     assert.equal(
       prodIfExpr,
-      "github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy_target == 'production'))"
+      "github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.deploy_target == 'production'"
     );
     assert.equal(
       stagingIfExpr,
@@ -460,8 +460,8 @@ describe("Talentwave Digital — Phase 5 Website Pages Integration & Publishing 
       return result;
     };
 
-    // 1. Push to main deploys ONLY to production
-    assert.equal(evalGhaIf(prodIfExpr, { ref: "refs/heads/main", eventName: "push", enableHostingerDeploy: "true" }), true);
+    // 1. Push to main builds/validates only — NEVER deploys to production or staging
+    assert.equal(evalGhaIf(prodIfExpr, { ref: "refs/heads/main", eventName: "push", enableHostingerDeploy: "true" }), false);
     assert.equal(evalGhaIf(stagingIfExpr, { ref: "refs/heads/main", eventName: "push", enableHostingerDeploy: "true" }), false);
 
     // 2. Manual production deploy allowed ONLY on main + deploy_target == 'production'

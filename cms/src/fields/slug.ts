@@ -35,6 +35,13 @@ export function createSlugField(sourceField = "title"): Field {
       return true;
     },
     hooks: {
+      beforeDuplicate: [
+        ({ value }) => {
+          const base = typeof value === "string" ? formatSlug(value) : "entry";
+          const suffix = Date.now().toString(36).slice(-4);
+          return `${base || "entry"}-copy-${suffix}`;
+        },
+      ],
       beforeValidate: [
         ({ data, operation, value }) => {
           if (typeof value === "string" && value.trim().length > 0) {

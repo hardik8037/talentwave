@@ -4,11 +4,14 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  EMPTY_DYNAMIC_SENTINEL,
   getBlogCatalogFromSource,
   getCmsConfig,
+  getPagesCatalogFromSource,
   getPublicInquiryEndpoint,
   getServicesCatalogFromSource,
   getSiteConfigFromSource,
+  isPublishableDynamicCmsPage,
   type CmsRuntimeConfig,
   type FetchLike,
 } from "../src/lib/cms";
@@ -56,9 +59,12 @@ export interface OutValidationOptions {
   outDir: string;
   expectedServiceSlugs: string[];
   expectedArticleSlugs: string[];
+  expectedDynamicPageSlugs?: string[];
   forbiddenDraftSlugs?: string[];
+  forbiddenDeletedPageSlugs?: string[];
   forbiddenPatterns?: RegExp[];
   requireOrganizationWebSiteOnHome?: boolean;
+  requireLlmsAndCrawlerPolicy?: boolean;
 }
 
 export interface OutValidationSummary {
@@ -199,7 +205,12 @@ async function resolveInternalHref(outDir: string, rawHref: string): Promise<boo
 export async function validateOutDirectory(
   options: OutValidationOptions
 ): Promise<OutValidationSummary> {
-  const { outDir, expectedServiceSlugs, expectedArticleSlugs } = options;
+  const {
+    outDir,
+    expectedServiceSlugs,
+    expectedArticleSlugs,
+    expectedDynamicPageSlugs = [],
+  } = options;
   const forbiddenPatterns =
     options.forbiddenPatterns ?? DEFAULT_FORBIDDEN_PATTERNS;
 
@@ -215,6 +226,7 @@ export async function validateOutDirectory(
     "sitemap.xml",
     "robots.txt",
     ".htaccess",
+    ...expectedDynamicPageSlugs.map((slug) => `${slug}.html`),
     ...expectedServiceSlugs.map((slug) => `services/${slug}.html`),
     ...expectedArticleSlugs.map((slug) => `blog/${slug}.html`),
   ];
@@ -228,6 +240,15 @@ export async function validateOutDirectory(
 
   if (await pathExists(path.join(outDir, "api"))) {
     throw new Error("Dynamic /api directory unexpectedly present inside out/.");
+  }
+
+  for (const deletedSlug of options.forbiddenDeletedPageSlugs ?? []) {
+    if (
+      (await pathExists(path.join(outDir, `${deletedSlug}.html`))) ||
+      (await pathExists(path.join(outDir, deletedSlug, "index.html")))
+    ) {
+      throw new Error(`Deleted page leaked into static export: ${deletedSlug}`);
+    }
   }
 
   for (const draftSlug of options.forbiddenDraftSlugs ?? [
@@ -251,6 +272,27 @@ export async function validateOutDirectory(
       throw new Error(`sitemap.xml missing published article URL: ${expectedUrl}`);
     }
   }
+  for (const slug of expectedDynamicPageSlugs) {
+    const expectedUrl = `https://talentwavedigital.com/${slug}`;
+    if (!sitemapXml.includes(expectedUrl)) {
+      throw new Error(`sitemap.xml missing published page URL: ${expectedUrl}`);
+    }
+  }
+  const llmsTxt = (await pathExists(path.join(outDir, "llms.txt")))
+    ? await fs.readFile(path.join(outDir, "llms.txt"), "utf8")
+    : "";
+  for (const deletedSlug of options.forbiddenDeletedPageSlugs ?? []) {
+    const deletedUrl = `https://talentwavedigital.com/${deletedSlug}`;
+    if (sitemapXml.includes(deletedUrl)) {
+      throw new Error(`Deleted page URL leaked into sitemap.xml: ${deletedUrl}`);
+    }
+    if (llmsTxt.includes(deletedUrl)) {
+      throw new Error(`Deleted page URL leaked into llms.txt: ${deletedUrl}`);
+    }
+  }
+  if (sitemapXml.includes(EMPTY_DYNAMIC_SENTINEL)) {
+    throw new Error(`Empty dynamic page sentinel leaked into sitemap.xml.`);
+  }
   if (sitemapXml.includes("/hero-concepts")) {
     throw new Error("Disallowed /hero-concepts route leaked into sitemap.xml.");
   }
@@ -258,6 +300,23 @@ export async function validateOutDirectory(
   const robotsTxt = await fs.readFile(path.join(outDir, "robots.txt"), "utf8");
   if (!robotsTxt.includes("https://talentwavedigital.com/sitemap.xml")) {
     throw new Error("robots.txt missing canonical sitemap URL.");
+  }
+  if (options.requireLlmsAndCrawlerPolicy) {
+    if (!(await pathExists(path.join(outDir, "llms.txt")))) {
+      throw new Error("Missing required static artifact: out/llms.txt");
+    }
+    for (const requiredAgent of [
+      "OAI-SearchBot",
+      "Claude-SearchBot",
+      "PerplexityBot",
+      "GPTBot",
+      "ClaudeBot",
+      "Google-Extended",
+    ]) {
+      if (!robotsTxt.includes(requiredAgent)) {
+        throw new Error(`robots.txt missing policy rule for ${requiredAgent}`);
+      }
+    }
   }
 
   const allFiles = await walkFiles(outDir);
@@ -470,11 +529,12 @@ export async function runDeterministicStaticBuild(options?: {
   }
 
   // Step 4 & 5: Fetch and validate published CMS content
-  logStep(4, 13, "Fetching published services, blog posts, categories and website settings...");
-  const [servicesCatalog, blogCatalog, siteConfigResult] = await Promise.all([
+  logStep(4, 13, "Fetching published services, blog posts, pages, categories and website settings...");
+  const [servicesCatalog, blogCatalog, siteConfigResult, pagesCatalog] = await Promise.all([
     getServicesCatalogFromSource({ config, fetchFn }),
     getBlogCatalogFromSource({ config, fetchFn }),
     getSiteConfigFromSource({ config, fetchFn }),
+    getPagesCatalogFromSource({ config, fetchFn }),
   ]);
 
   logStep(5, 13, "Validating fetched catalog completeness and zero draft leakage...");
@@ -537,6 +597,8 @@ export async function runDeterministicStaticBuild(options?: {
 
     try {
       logStep(8, 13, "Generating static website bundle via next build (output: export)...");
+      // Clear Next.js build & fetch cache so unpublished or deleted CMS records never linger in stale exports.
+      await fs.rm(path.join(projectRoot, ".next"), { recursive: true, force: true });
       if (options?.nextBuildRunner) {
         await options.nextBuildRunner(projectRoot, env);
       } else {
@@ -551,6 +613,12 @@ export async function runDeterministicStaticBuild(options?: {
         }
       }
 
+      await Promise.all([
+        fs.rm(path.join(outDir, `${EMPTY_DYNAMIC_SENTINEL}.html`), { force: true }),
+        fs.rm(path.join(outDir, `${EMPTY_DYNAMIC_SENTINEL}.txt`), { force: true }),
+        fs.rm(path.join(outDir, EMPTY_DYNAMIC_SENTINEL), { recursive: true, force: true }),
+      ]);
+
       logStep(9, 13, "Validating generated routes, internal links, and mirrored assets...");
       logStep(10, 13, "Validating metadata, canonical URLs, and structured JSON-LD...");
       logStep(11, 13, "Validating sitemap.xml and robots.txt...");
@@ -564,7 +632,15 @@ export async function runDeterministicStaticBuild(options?: {
         expectedArticleSlugs: blogCatalog.articles
           .filter((a) => a.isPublished && a.seoMeta?.robots?.noIndex !== true)
           .map((a) => a.slug),
+        expectedDynamicPageSlugs: pagesCatalog.pages
+          .filter(
+            (p) =>
+              isPublishableDynamicCmsPage(p) &&
+              p.seoMeta?.robots?.noIndex !== true
+          )
+          .map((p) => p.slug),
         requireOrganizationWebSiteOnHome: true,
+        requireLlmsAndCrawlerPolicy: true,
       });
 
       await fs.rm(backupOutDir, { recursive: true, force: true });

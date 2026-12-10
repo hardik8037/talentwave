@@ -10,7 +10,9 @@ import {
 import { buildServicePageMetadata } from "@/lib/seo/metadata";
 import {
   buildBreadcrumbJsonLd,
+  buildFaqPageJsonLd,
   buildServiceJsonLd,
+  buildWebPageJsonLd,
 } from "@/lib/seo/jsonld";
 import { ServiceHero } from "@/components/services/service-hero";
 import { ServiceChallenges } from "@/components/services/service-challenges";
@@ -68,15 +70,38 @@ export default async function ServicePage({ params }: ServicePageProps) {
   }
 
   const serviceJsonLd = buildServiceJsonLd(service, siteConfig);
-  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
-    { name: "Home", path: "/" },
-    { name: "Services", path: "/services" },
-    { name: service.title, path: `/services/${service.slug}` },
-  ]);
+  const serviceWebPageJsonLd = buildWebPageJsonLd({
+    pathname: `/services/${service.slug}`,
+    canonicalOverride: service.cmsSeo?.canonicalUrl,
+    name: service.cmsSeo?.seoTitle || `${service.title} — ${siteConfig.name}`,
+    description:
+      service.cmsSeo?.metaDescription ||
+      service.heroSupportingCopy ||
+      service.positioningStatement,
+    datePublished: service.publishedAt,
+    dateModified: service.updatedAt,
+    hasBreadcrumb: true,
+    mainEntity: {
+      "@id": String(serviceJsonLd["@id"]),
+    },
+  });
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd(
+    [
+      { name: "Home", path: "/" },
+      { name: "Services", path: "/services" },
+      { name: service.title, path: `/services/${service.slug}` },
+    ],
+    `/services/${service.slug}`
+  );
+  const faqPageJsonLd = buildFaqPageJsonLd(service.faqs?.items);
 
   return (
     <main className="relative min-h-screen bg-[#08090B] text-primary-text selection:bg-[#0CC0FD]/30 selection:text-white">
       {/* Schema.org Structured Data */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(serviceWebPageJsonLd) }}
+      />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(serviceJsonLd) }}
@@ -86,6 +111,14 @@ export default async function ServicePage({ params }: ServicePageProps) {
           type="application/ld+json"
           dangerouslySetInnerHTML={{
             __html: JSON.stringify(breadcrumbJsonLd),
+          }}
+        />
+      )}
+      {faqPageJsonLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(faqPageJsonLd),
           }}
         />
       )}

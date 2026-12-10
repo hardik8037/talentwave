@@ -145,5 +145,7 @@ describe("Main Website Work Navigation & Standalone Portfolio Deployment Isolati
     assert.match(workflow, /scripts\/deploy-portfolio-guard\.ts/);
     assert.match(workflow, /rsync -az/);
     assert.equal(workflow.includes("--delete"), false);
+    const deployPortfolioBlock = workflow.slice(workflow.indexOf("deploy-portfolio:"));
+    assert.equal(deployPortfolioBlock.includes("github.event_name == 'push'"), false);
   });
 });

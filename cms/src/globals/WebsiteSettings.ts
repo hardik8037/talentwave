@@ -300,6 +300,184 @@ export const WebsiteSettings: GlobalConfig = {
           ],
         },
         {
+          label: "Navigation",
+          fields: [
+            {
+              name: "headerNavItems",
+              label: "Header Navigation Items",
+              type: "array",
+              maxRows: 10,
+              admin: {
+                description:
+                  "Optional override for main header links & dropdown menus. Leaves default site navigation active when empty.",
+              },
+              fields: [
+                {
+                  type: "row",
+                  fields: [
+                    {
+                      name: "label",
+                      type: "text",
+                      required: true,
+                      maxLength: 40,
+                      admin: { width: "30%" },
+                    },
+                    {
+                      name: "href",
+                      type: "text",
+                      required: true,
+                      validate: validateSafeHref,
+                      admin: { width: "35%" },
+                    },
+                    {
+                      name: "navType",
+                      label: "Item Behavior",
+                      type: "select",
+                      defaultValue: "link",
+                      options: [
+                        { label: "Standard Link", value: "link" },
+                        { label: "Services Mega Menu", value: "services-megamenu" },
+                        { label: "Custom Dropdown Menu", value: "dropdown" },
+                      ],
+                      admin: { width: "20%" },
+                    },
+                    {
+                      name: "external",
+                      label: "External",
+                      type: "checkbox",
+                      defaultValue: false,
+                      admin: { width: "15%" },
+                    },
+                  ],
+                },
+                {
+                  name: "dropdownItems",
+                  label: "Dropdown Links (Used when Behavior = Custom Dropdown)",
+                  type: "array",
+                  maxRows: 12,
+                  admin: {
+                    condition: (_, siblingData) => siblingData?.navType === "dropdown",
+                  },
+                  fields: [
+                    {
+                      type: "row",
+                      fields: [
+                        {
+                          name: "label",
+                          type: "text",
+                          required: true,
+                          maxLength: 60,
+                          admin: { width: "35%" },
+                        },
+                        {
+                          name: "href",
+                          type: "text",
+                          required: true,
+                          validate: validateSafeHref,
+                          admin: { width: "45%" },
+                        },
+                        {
+                          name: "badge",
+                          type: "text",
+                          maxLength: 20,
+                          admin: { width: "20%" },
+                        },
+                      ],
+                    },
+                    {
+                      name: "description",
+                      type: "text",
+                      maxLength: 140,
+                    },
+                  ],
+                },
+              ],
+            },
+            {
+              name: "headerCta",
+              label: "Header Primary CTA Button",
+              type: "group",
+              fields: [
+                {
+                  type: "row",
+                  fields: [
+                    {
+                      name: "label",
+                      type: "text",
+                      maxLength: 40,
+                      admin: {
+                        width: "50%",
+                        description: "Defaults to 'Start a Project' if blank.",
+                      },
+                    },
+                    {
+                      name: "href",
+                      type: "text",
+                      validate: validateSafeHref,
+                      admin: {
+                        width: "50%",
+                        description: "Defaults to '/contact' if blank.",
+                      },
+                    },
+                  ],
+                },
+              ],
+            },
+            {
+              name: "footerColumns",
+              label: "Footer Navigation Columns",
+              type: "array",
+              maxRows: 4,
+              admin: {
+                description:
+                  "Optional override for footer link columns. Leaves default agency/practice columns intact when empty.",
+              },
+              fields: [
+                {
+                  name: "heading",
+                  label: "Column Heading",
+                  type: "text",
+                  required: true,
+                  maxLength: 60,
+                },
+                {
+                  name: "links",
+                  type: "array",
+                  maxRows: 12,
+                  fields: [
+                    {
+                      type: "row",
+                      fields: [
+                        {
+                          name: "label",
+                          type: "text",
+                          required: true,
+                          maxLength: 60,
+                          admin: { width: "40%" },
+                        },
+                        {
+                          name: "href",
+                          type: "text",
+                          required: true,
+                          validate: validateSafeHref,
+                          admin: { width: "45%" },
+                        },
+                        {
+                          name: "external",
+                          label: "External",
+                          type: "checkbox",
+                          defaultValue: false,
+                          admin: { width: "15%" },
+                        },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+        {
           label: "Default SEO",
           fields: [
             {
@@ -330,6 +508,30 @@ export const WebsiteSettings: GlobalConfig = {
               access: {
                 read: seoReadFieldAccess,
                 update: seoEditFieldAccess,
+              },
+            },
+            {
+              name: "defaultTwitterHandle",
+              label: "Twitter / X Handle (Optional)",
+              type: "text",
+              maxLength: 40,
+              access: {
+                read: seoReadFieldAccess,
+                update: seoEditFieldAccess,
+              },
+            },
+            {
+              name: "llmsSummary",
+              label: "AI Search & llms.txt Summary (Optional)",
+              type: "textarea",
+              maxLength: 500,
+              access: {
+                read: seoReadFieldAccess,
+                update: seoEditFieldAccess,
+              },
+              admin: {
+                description:
+                  "Concise factual summary describing Talentwave Digital for /llms.txt and global knowledge panels.",
               },
             },
           ],

@@ -17,12 +17,12 @@ import {
 import type { PreviewShellContext } from "@/lib/preview/data";
 import {
   findPreviewPageBlock,
-  findPreviewPageBlocksByType,
   type PreviewPageData,
 } from "@/lib/preview/mappers";
 import { PreviewLexicalRenderer } from "./PreviewLexicalRenderer";
 import {
   PreviewAboutInteractiveSections,
+  PreviewAeoSummary,
   PreviewBlogOverviewBlocks,
   PreviewContactBlocks,
   PreviewCtaSection,
@@ -158,19 +158,7 @@ export function PreviewPageRenderer({
   const { site, siteOrigin, cmsOrigin } = shell;
 
   if (page.pageTemplate === "home") {
-    const featureGrids = findPreviewPageBlocksByType(page, "featureGrid");
-    const agencyIntroSection =
-      featureGrids.find((b) => b.layoutVariant === "pillars-3") ??
-      featureGrids[0];
-    const servicesOverviewSection =
-      featureGrids.find((b) => b.layoutVariant === "services-pillars") ??
-      featureGrids[1];
-    const selectedWorkSection = findPreviewPageBlock(page, "caseShowcase");
-    const approachSection = findPreviewPageBlock(page, "processSteps");
-    const whySection = findPreviewPageBlock(page, "principleRows");
-    const ctaSection = findPreviewPageBlock(page, "callToAction");
-
-    const introPillars = agencyIntroSection?.items ?? [];
+    const hasCtaBlock = page.sections.some((b) => b.blockType === "callToAction");
 
     return (
       <main
@@ -179,253 +167,290 @@ export function PreviewPageRenderer({
       >
         <HomeHeroPreview page={page} siteOrigin={siteOrigin} />
 
-        {agencyIntroSection ? (
-          <section
-            id="agency-intro"
-            aria-labelledby="agency-intro-heading"
-            className="relative z-20 w-full bg-[#08090B] pt-8 sm:pt-12 pb-12 sm:pb-16 overflow-hidden"
-          >
-            <div className="container-fluid space-y-8">
-              <div className="flex flex-wrap items-center justify-between gap-4 pb-4">
-                <div className="flex items-center gap-3">
-                  <span className="w-2 h-2 rounded-full bg-cyan animate-pulse" />
-                  <span className="font-mono text-xs uppercase tracking-[0.28em] text-cyan font-semibold">
-                    {agencyIntroSection.eyebrow ||
-                      "INDEPENDENT DIGITAL MARKETING AGENCY"}
-                  </span>
-                </div>
-                <span className="font-mono text-xs text-tertiary-text tracking-widest">
-                  {agencyIntroSection.sectionTag || "01 / INTRODUCTION"}
-                </span>
-              </div>
+        <PreviewAeoSummary aeo={page.aeo} siteOrigin={siteOrigin} />
 
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-16 items-start">
-                <div className="lg:col-span-8">
-                  <h2
-                    id="agency-intro-heading"
-                    className="font-display text-3xl sm:text-5xl md:text-6xl lg:text-7xl font-bold tracking-tight text-primary-text leading-[1.04]"
-                  >
-                    {agencyIntroSection.sectionTitle}
-                  </h2>
-                </div>
-                <div className="lg:col-span-4 space-y-6">
-                  {agencyIntroSection.sectionDescription ? (
-                    <p className="font-body text-secondary-text text-base sm:text-lg leading-relaxed">
-                      {agencyIntroSection.sectionDescription}
-                    </p>
-                  ) : null}
-                  {agencyIntroSection.primaryLinkLabel ? (
-                    <PreviewSiteLink
-                      href={agencyIntroSection.primaryLinkHref || "/about"}
-                      siteOrigin={siteOrigin}
-                      className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-cyan hover:text-white transition-colors"
-                    >
-                      <span>{agencyIntroSection.primaryLinkLabel}</span>
-                      <ArrowUpRight className="w-3.5 h-3.5" />
-                    </PreviewSiteLink>
-                  ) : null}
-                </div>
-              </div>
-
-              {introPillars.length > 0 ? (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8">
-                  {introPillars.map((item, idx) => {
-                    const Icon =
-                      idx === 1
-                        ? Sparkles
-                        : idx === 2
-                          ? TrendingUp
-                          : Target;
-                    return (
-                      <div
-                        key={`${item.title}-${idx}`}
-                        className="liquid-glass-interactive rounded-2xl p-6 sm:p-8 space-y-4"
-                      >
-                        <div className="w-10 h-10 rounded-xl border border-cyan/25 bg-[#08090B]/60 flex items-center justify-center text-cyan">
-                          <Icon className="w-5 h-5" />
-                        </div>
-                        {item.stepLabel ? (
-                          <span className="font-mono text-[10px] uppercase tracking-widest text-cyan block">
-                            {item.stepLabel}
-                          </span>
-                        ) : null}
-                        <h3 className="font-display text-xl font-bold text-primary-text">
-                          {item.title}
-                        </h3>
-                        <p className="font-body text-sm text-secondary-text leading-relaxed">
-                          {item.description}
-                        </p>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : null}
-            </div>
-          </section>
-        ) : null}
-
-        <PreviewServicesPillars
-          section={servicesOverviewSection}
-          siteOrigin={siteOrigin}
-        />
-
-        <PreviewSelectedWork
-          section={selectedWorkSection}
-          siteOrigin={siteOrigin}
-          cmsOrigin={cmsOrigin}
-        />
-
-        {approachSection ? (
-          <section
-            id="process"
-            aria-labelledby="process-heading"
-            className="relative z-20 w-full bg-[#08090B] py-10 sm:py-14 border-t border-border-subtle/50"
-          >
-            <div className="container-fluid space-y-8">
-              <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-border-subtle/40">
-                <div className="flex items-center gap-3">
-                  <span className="w-2 h-2 rounded-full bg-cyan" />
-                  <span className="font-mono text-xs uppercase tracking-[0.28em] text-cyan font-semibold">
-                    {approachSection.eyebrow || "OUR PROCESS"}
-                  </span>
-                </div>
-                <span className="font-mono text-xs text-tertiary-text tracking-widest">
-                  {approachSection.sectionTag || "04 / METHODOLOGY"}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-14 items-end">
-                <h2
-                  id="process-heading"
-                  className="lg:col-span-8 font-display text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-primary-text leading-[1.08]"
-                >
-                  {approachSection.sectionTitle}
-                </h2>
-                {approachSection.sectionDescription ? (
-                  <p className="lg:col-span-4 font-body text-secondary-text text-base sm:text-lg leading-relaxed">
-                    {approachSection.sectionDescription}
-                  </p>
-                ) : null}
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-8">
-                {(approachSection.steps ?? []).map((stg, idx) => (
-                  <LiquidGlassPanel
-                    key={`${stg.title}-${idx}`}
-                    variant="interactive"
-                    className="h-full p-6 sm:p-8 flex flex-col justify-between space-y-5"
-                  >
-                    <div className="space-y-3">
-                      <span className="font-mono text-xs text-cyan font-bold block">
-                        {stg.stepLabel || String(idx + 1).padStart(2, "0")}
+        {page.sections.map((block, idx) => {
+          const key = block.id ?? `${block.blockType}-${idx}`;
+          if (block.blockType === "featureGrid" && block.layoutVariant === "pillars-3") {
+            const introPillars = block.items ?? [];
+            return (
+              <section
+                key={key}
+                id="agency-intro"
+                aria-labelledby="agency-intro-heading"
+                className="relative z-20 w-full bg-[#08090B] pt-8 sm:pt-12 pb-12 sm:pb-16 overflow-hidden"
+              >
+                <div className="container-fluid space-y-8">
+                  <div className="flex flex-wrap items-center justify-between gap-4 pb-4">
+                    <div className="flex items-center gap-3">
+                      <span className="w-2 h-2 rounded-full bg-cyan animate-pulse" />
+                      <span className="font-mono text-xs uppercase tracking-[0.28em] text-cyan font-semibold">
+                        {block.eyebrow ||
+                          "INDEPENDENT DIGITAL MARKETING AGENCY"}
                       </span>
-                      {stg.tagline ? (
-                        <span className="font-mono text-[11px] uppercase tracking-wider text-tertiary-text block">
-                          {stg.tagline}
-                        </span>
+                    </div>
+                    <span className="font-mono text-xs text-tertiary-text tracking-widest">
+                      {block.sectionTag || "01 / INTRODUCTION"}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-16 items-start">
+                    <div className="lg:col-span-8">
+                      <h2
+                        id="agency-intro-heading"
+                        className="font-display text-3xl sm:text-5xl md:text-6xl lg:text-7xl font-bold tracking-tight text-primary-text leading-[1.04]"
+                      >
+                        {block.sectionTitle}
+                      </h2>
+                    </div>
+                    <div className="lg:col-span-4 space-y-6">
+                      {block.sectionDescription ? (
+                        <p className="font-body text-secondary-text text-base sm:text-lg leading-relaxed">
+                          {block.sectionDescription}
+                        </p>
                       ) : null}
-                      <h3 className="font-display text-xl font-bold text-primary-text">
-                        {stg.title}
-                      </h3>
-                      <p className="font-body text-sm text-secondary-text leading-relaxed">
-                        {stg.description}
-                      </p>
+                      {block.primaryLinkLabel ? (
+                        <PreviewSiteLink
+                          href={block.primaryLinkHref || "/about"}
+                          siteOrigin={siteOrigin}
+                          className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-cyan hover:text-white transition-colors"
+                        >
+                          <span>{block.primaryLinkLabel}</span>
+                          <ArrowUpRight className="w-3.5 h-3.5" />
+                        </PreviewSiteLink>
+                      ) : null}
                     </div>
-                    {stg.focusItems && stg.focusItems.length > 0 ? (
-                      <ul className="pt-4 border-t border-white/[0.08] space-y-1.5">
-                        {stg.focusItems.map((f, i) => (
-                          <li
-                            key={`${f.item}-${i}`}
-                            className="font-mono text-[11px] text-secondary-text flex items-center gap-2"
+                  </div>
+
+                  {introPillars.length > 0 ? (
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8">
+                      {introPillars.map((item, pIdx) => {
+                        const Icon =
+                          pIdx === 1
+                            ? Sparkles
+                            : pIdx === 2
+                              ? TrendingUp
+                              : Target;
+                        return (
+                          <div
+                            key={`${item.title}-${pIdx}`}
+                            className="liquid-glass-interactive rounded-2xl p-6 sm:p-8 space-y-4"
                           >
-                            <span className="w-1 h-1 rounded-full bg-cyan shrink-0" />
-                            <span>{f.item}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : null}
-                  </LiquidGlassPanel>
-                ))}
-              </div>
-            </div>
-          </section>
-        ) : null}
-
-        {whySection ? (
-          <section
-            id="why-talentwave"
-            aria-labelledby="why-heading"
-            className="relative z-20 w-full bg-[#08090B] py-10 sm:py-14 border-t border-border-subtle/50"
-          >
-            <div className="container-fluid space-y-8">
-              <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-border-subtle/40">
-                <div className="flex items-center gap-3">
-                  <span className="w-2 h-2 rounded-full bg-cyan" />
-                  <span className="font-mono text-xs uppercase tracking-[0.28em] text-cyan font-semibold">
-                    {whySection.eyebrow || "WHY PARTNER WITH US"}
-                  </span>
-                </div>
-                <span className="font-mono text-xs text-tertiary-text tracking-widest">
-                  {whySection.sectionTag || "05 / THE DIFFERENCE"}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-14 items-start">
-                <h2
-                  id="why-heading"
-                  className="lg:col-span-8 font-display text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-primary-text leading-[1.08]"
-                >
-                  {whySection.heading}
-                </h2>
-                {whySection.description ? (
-                  <p className="lg:col-span-4 font-body text-secondary-text text-base sm:text-lg leading-relaxed">
-                    {whySection.description}
-                  </p>
-                ) : null}
-              </div>
-
-              <div className="space-y-4">
-                {(whySection.items ?? []).map((item, idx) => (
-                  <LiquidGlassPanel
-                    key={`${item.title}-${idx}`}
-                    variant="interactive"
-                    className="p-6 sm:p-8"
-                  >
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-                      <div className="lg:col-span-2 flex items-center gap-4">
-                        <span className="font-mono text-2xl font-bold text-tertiary-text">
-                          {item.stepLabel || String(idx + 1).padStart(2, "0")}
-                        </span>
-                        <div className="w-8 h-8 rounded-full liquid-glass-cyan flex items-center justify-center text-cyan">
-                          <CheckCircle2 className="w-4 h-4" />
-                        </div>
-                      </div>
-                      <div className="lg:col-span-5 space-y-1">
-                        <h3 className="font-display text-xl sm:text-2xl font-bold text-primary-text">
-                          {item.title}
-                        </h3>
-                        {item.statement || item.tag ? (
-                          <p className="font-mono text-xs text-cyan">
-                            {item.statement || item.tag}
-                          </p>
-                        ) : null}
-                      </div>
-                      <p className="lg:col-span-5 font-body text-sm text-secondary-text leading-relaxed">
-                        {item.description}
-                      </p>
+                            <div className="w-10 h-10 rounded-xl border border-cyan/25 bg-[#08090B]/60 flex items-center justify-center text-cyan">
+                              <Icon className="w-5 h-5" />
+                            </div>
+                            {item.stepLabel ? (
+                              <span className="font-mono text-[10px] uppercase tracking-widest text-cyan block">
+                                {item.stepLabel}
+                              </span>
+                            ) : null}
+                            <h3 className="font-display text-xl font-bold text-primary-text">
+                              {item.title}
+                            </h3>
+                            <p className="font-body text-sm text-secondary-text leading-relaxed">
+                              {item.description}
+                            </p>
+                          </div>
+                        );
+                      })}
                     </div>
-                  </LiquidGlassPanel>
-                ))}
-              </div>
-            </div>
-          </section>
-        ) : null}
+                  ) : null}
+                </div>
+              </section>
+            );
+          }
 
-        <PreviewCtaSection
-          section={ctaSection}
-          site={site}
-          siteOrigin={siteOrigin}
-        />
+          if (
+            block.blockType === "featureGrid" &&
+            block.layoutVariant === "services-pillars"
+          ) {
+            return (
+              <PreviewServicesPillars
+                key={key}
+                section={block}
+                siteOrigin={siteOrigin}
+              />
+            );
+          }
+
+          if (block.blockType === "caseShowcase") {
+            return (
+              <PreviewSelectedWork
+                key={key}
+                section={block}
+                siteOrigin={siteOrigin}
+                cmsOrigin={cmsOrigin}
+              />
+            );
+          }
+
+          if (block.blockType === "processSteps") {
+            return (
+              <section
+                key={key}
+                id="process"
+                aria-labelledby="process-heading"
+                className="relative z-20 w-full bg-[#08090B] py-10 sm:py-14 border-t border-border-subtle/50"
+              >
+                <div className="container-fluid space-y-8">
+                  <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-border-subtle/40">
+                    <div className="flex items-center gap-3">
+                      <span className="w-2 h-2 rounded-full bg-cyan" />
+                      <span className="font-mono text-xs uppercase tracking-[0.28em] text-cyan font-semibold">
+                        {block.eyebrow || "OUR PROCESS"}
+                      </span>
+                    </div>
+                    <span className="font-mono text-xs text-tertiary-text tracking-widest">
+                      {block.sectionTag || "04 / METHODOLOGY"}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-14 items-end">
+                    <h2
+                      id="process-heading"
+                      className="lg:col-span-8 font-display text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-primary-text leading-[1.08]"
+                    >
+                      {block.sectionTitle}
+                    </h2>
+                    {block.sectionDescription ? (
+                      <p className="lg:col-span-4 font-body text-secondary-text text-base sm:text-lg leading-relaxed">
+                        {block.sectionDescription}
+                      </p>
+                    ) : null}
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-8">
+                    {(block.steps ?? []).map((stg, sIdx) => (
+                      <LiquidGlassPanel
+                        key={`${stg.title}-${sIdx}`}
+                        variant="interactive"
+                        className="h-full p-6 sm:p-8 flex flex-col justify-between space-y-5"
+                      >
+                        <div className="space-y-3">
+                          <span className="font-mono text-xs text-cyan font-bold block">
+                            {stg.stepLabel || String(sIdx + 1).padStart(2, "0")}
+                          </span>
+                          {stg.tagline ? (
+                            <span className="font-mono text-[11px] uppercase tracking-wider text-tertiary-text block">
+                              {stg.tagline}
+                            </span>
+                          ) : null}
+                          <h3 className="font-display text-xl font-bold text-primary-text">
+                            {stg.title}
+                          </h3>
+                          <p className="font-body text-sm text-secondary-text leading-relaxed">
+                            {stg.description}
+                          </p>
+                        </div>
+                        {stg.focusItems && stg.focusItems.length > 0 ? (
+                          <ul className="pt-4 border-t border-white/[0.08] space-y-1.5">
+                            {stg.focusItems.map((f, i) => (
+                              <li
+                                key={`${f.item}-${i}`}
+                                className="font-mono text-[11px] text-secondary-text flex items-center gap-2"
+                              >
+                                <span className="w-1 h-1 rounded-full bg-cyan shrink-0" />
+                                <span>{f.item}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : null}
+                      </LiquidGlassPanel>
+                    ))}
+                  </div>
+                </div>
+              </section>
+            );
+          }
+
+          if (block.blockType === "principleRows") {
+            return (
+              <section
+                key={key}
+                id="why-talentwave"
+                aria-labelledby="why-heading"
+                className="relative z-20 w-full bg-[#08090B] py-10 sm:py-14 border-t border-border-subtle/50"
+              >
+                <div className="container-fluid space-y-8">
+                  <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-border-subtle/40">
+                    <div className="flex items-center gap-3">
+                      <span className="w-2 h-2 rounded-full bg-cyan" />
+                      <span className="font-mono text-xs uppercase tracking-[0.28em] text-cyan font-semibold">
+                        {block.eyebrow || "WHY PARTNER WITH US"}
+                      </span>
+                    </div>
+                    <span className="font-mono text-xs text-tertiary-text tracking-widest">
+                      {block.sectionTag || "05 / THE DIFFERENCE"}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-14 items-start">
+                    <h2
+                      id="why-heading"
+                      className="lg:col-span-8 font-display text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-primary-text leading-[1.08]"
+                    >
+                      {block.heading}
+                    </h2>
+                    {block.description ? (
+                      <p className="lg:col-span-4 font-body text-secondary-text text-base sm:text-lg leading-relaxed">
+                        {block.description}
+                      </p>
+                    ) : null}
+                  </div>
+
+                  <div className="space-y-4">
+                    {(block.items ?? []).map((item, wIdx) => (
+                      <LiquidGlassPanel
+                        key={`${item.title}-${wIdx}`}
+                        variant="interactive"
+                        className="p-6 sm:p-8"
+                      >
+                        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+                          <div className="lg:col-span-2 flex items-center gap-4">
+                            <span className="font-mono text-2xl font-bold text-tertiary-text">
+                              {item.stepLabel || String(wIdx + 1).padStart(2, "0")}
+                            </span>
+                            <div className="w-8 h-8 rounded-full liquid-glass-cyan flex items-center justify-center text-cyan">
+                              <CheckCircle2 className="w-4 h-4" />
+                            </div>
+                          </div>
+                          <div className="lg:col-span-5 space-y-1">
+                            <h3 className="font-display text-xl sm:text-2xl font-bold text-primary-text">
+                              {item.title}
+                            </h3>
+                            {item.statement || item.tag ? (
+                              <p className="font-mono text-xs text-cyan">
+                                {item.statement || item.tag}
+                              </p>
+                            ) : null}
+                          </div>
+                          <p className="lg:col-span-5 font-body text-sm text-secondary-text leading-relaxed">
+                            {item.description}
+                          </p>
+                        </div>
+                      </LiquidGlassPanel>
+                    ))}
+                  </div>
+                </div>
+              </section>
+            );
+          }
+
+          return (
+            <PreviewStandardBlockRenderer
+              key={key}
+              block={block}
+              site={site}
+              siteOrigin={siteOrigin}
+              cmsOrigin={cmsOrigin}
+              publishedServices={shell.publishedServices}
+            />
+          );
+        })}
+
+        {!hasCtaBlock ? (
+          <PreviewCtaSection site={site} siteOrigin={siteOrigin} />
+        ) : null}
       </main>
     );
   }
@@ -641,15 +666,16 @@ export function PreviewPageRenderer({
         </section>
       ) : null}
 
+      <PreviewAeoSummary aeo={page.aeo} siteOrigin={siteOrigin} />
+
       {page.sections.map((block, idx) => (
         <PreviewStandardBlockRenderer
           key={block.id ?? `${block.blockType}-${idx}`}
-          block={
-            block as Parameters<typeof PreviewStandardBlockRenderer>[0]["block"]
-          }
+          block={block}
           site={site}
           siteOrigin={siteOrigin}
           cmsOrigin={cmsOrigin}
+          publishedServices={shell.publishedServices}
         />
       ))}
     </main>

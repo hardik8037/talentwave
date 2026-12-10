@@ -22,9 +22,9 @@ export interface PortfolioSeedProject {
   category: string;
   servicesDelivered: PortfolioServiceName[];
   shortDescription: string;
-  logoFilename: string;
-  logoSourcePath: string;
-  logoAltText: string;
+  logoFilename: string | null;
+  logoSourcePath: string | null;
+  logoAltText: string | null;
   displayOrder: number;
   featured: boolean;
 }
@@ -58,6 +58,107 @@ export const PORTFOLIO_SHARED_ASSET_SEEDS: PortfolioSharedAssetSeed[] = [
 ];
 
 export const PORTFOLIO_SEED_PROJECTS: PortfolioSeedProject[] = [
+  {
+    legacyId: "portfolio-mrp-shop",
+    slug: "mrp-shop",
+    title: "MRP Shop",
+    clientName: "MRP Shop",
+    clientDomain: "mrpshop.in",
+    clientWebsiteUrl: "https://mrpshop.in/",
+    growthTrack: "india",
+    trackLabel: "India · Local Growth",
+    countryMarket: "India",
+    category: "E-Commerce",
+    servicesDelivered: [
+      "Google Ads",
+      "Meta Ads",
+      "Social Media Management",
+      "Web Development",
+    ],
+    shortDescription:
+      "Digital advertising, social media management and website development.",
+    logoFilename: null,
+    logoSourcePath: null,
+    logoAltText: null,
+    displayOrder: -4,
+    featured: true,
+  },
+  {
+    legacyId: "portfolio-ganga-fashions",
+    slug: "ganga-fashions",
+    title: "Ganga Fashions",
+    clientName: "Ganga Fashions",
+    clientDomain: "gangafashions.com",
+    clientWebsiteUrl: "https://gangafashions.com/",
+    growthTrack: "india",
+    trackLabel: "India · Local Growth",
+    countryMarket: "India",
+    category: "Fashion & Apparel",
+    servicesDelivered: ["SEO"],
+    shortDescription: "Search engine optimization.",
+    logoFilename: null,
+    logoSourcePath: null,
+    logoAltText: null,
+    displayOrder: -3,
+    featured: true,
+  },
+  {
+    legacyId: "portfolio-atv-bike-india",
+    slug: "atv-bike-india",
+    title: "ATV Bike India",
+    clientName: "ATV Bike India",
+    clientDomain: "atvbikeindia.com",
+    clientWebsiteUrl: "https://atvbikeindia.com/",
+    growthTrack: "india",
+    trackLabel: "India · Local Growth",
+    countryMarket: "India",
+    category: "Automotive & Powersports",
+    servicesDelivered: ["SEO"],
+    shortDescription: "Search engine optimization.",
+    logoFilename: null,
+    logoSourcePath: null,
+    logoAltText: null,
+    displayOrder: -2,
+    featured: true,
+  },
+  {
+    legacyId: "portfolio-norbu-ai",
+    slug: "norbu-ai",
+    title: "Norbu.ai",
+    clientName: "Norbu.ai",
+    clientDomain: "norbu.ai",
+    clientWebsiteUrl: "https://norbu.ai/",
+    growthTrack: "india",
+    trackLabel: "India · Local Growth",
+    countryMarket: "India",
+    category: "AI & Technology",
+    servicesDelivered: ["Google Ads", "Meta Ads", "Social Media Management"],
+    shortDescription: "Digital advertising and social media management.",
+    logoFilename: null,
+    logoSourcePath: null,
+    logoAltText: null,
+    displayOrder: -1,
+    featured: true,
+  },
+  {
+    legacyId: "portfolio-craftkriti",
+    slug: "craftkriti",
+    title: "Craftkriti",
+    clientName: "Craftkriti",
+    clientDomain: "craftkriti.com",
+    clientWebsiteUrl: "https://craftkriti.com/",
+    growthTrack: "india",
+    trackLabel: "India · Local Growth",
+    countryMarket: "India",
+    category: "E-Commerce",
+    servicesDelivered: ["Shopify Development"],
+    shortDescription: "Shopify store development.",
+    logoFilename: null,
+    logoSourcePath: null,
+    logoAltText: null,
+    displayOrder: 0,
+    featured: true,
+  },
   {
     legacyId: "portfolio-hotel-vd-rooms",
     slug: "hotel-vd-rooms",
@@ -468,19 +569,31 @@ export async function runPortfolioProjectsMigration(
   let skipped = 0;
 
   for (const item of PORTFOLIO_SEED_PROJECTS) {
-    const diskPath = path.join(mediaDir, item.logoFilename);
-    const mediaResult = await resolveOrUploadSeedMedia({
-      payload,
-      diskPath,
-      sourcePath: item.logoSourcePath,
-      altText: item.logoAltText,
-      mimeType: "image/jpeg",
-      execute,
-    });
-    if (mediaResult.reused) {
-      mediaReused += 1;
-    } else if (execute) {
-      mediaUploaded += 1;
+    let mediaResult: { id?: string; reused: boolean } = {
+      reused: false,
+    };
+    let mediaAction: PortfolioMigrationItemAction["mediaAction"] = "reused-media";
+
+    if (item.logoFilename && item.logoSourcePath && item.logoAltText) {
+      const diskPath = path.join(mediaDir, item.logoFilename);
+      mediaResult = await resolveOrUploadSeedMedia({
+        payload,
+        diskPath,
+        sourcePath: item.logoSourcePath,
+        altText: item.logoAltText,
+        mimeType: "image/jpeg",
+        execute,
+      });
+      if (mediaResult.reused) {
+        mediaReused += 1;
+      } else if (execute) {
+        mediaUploaded += 1;
+      }
+      mediaAction = mediaResult.reused
+        ? "reused-media"
+        : execute
+          ? "uploaded"
+          : "would-upload";
     }
 
     const existing = await payload.find({
@@ -497,12 +610,6 @@ export async function runPortfolioProjectsMigration(
     });
 
     const existingDoc = existing.docs[0];
-    const mediaAction: PortfolioMigrationItemAction["mediaAction"] =
-      mediaResult.reused
-        ? "reused-media"
-        : execute
-          ? "uploaded"
-          : "would-upload";
 
     if (existingDoc) {
       if (!overwriteExisting) {

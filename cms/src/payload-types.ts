@@ -283,6 +283,42 @@ export interface Service {
   relatedServices?: (string | Service)[] | null;
   sortOrder?: number | null;
   /**
+   * Structured direct-answer summaries, key takeaways, verification dates, and source citations visible on the page.
+   */
+  aeo?: {
+    /**
+     * Concise 1–3 sentence standalone answer rendered visibly near the top of the page for reader clarity and AI search citations.
+     */
+    directAnswer?: string | null;
+    /**
+     * Concise, factual summary points rendered on the page to clarify scope and key takeaways.
+     */
+    keyTakeaways?:
+      | {
+          text: string;
+          id?: string | null;
+        }[]
+      | null;
+    /**
+     * Optional name or team reviewing factual accuracy.
+     */
+    reviewedBy?: string | null;
+    /**
+     * Date factual claims and scope were last reviewed.
+     */
+    lastVerifiedAt?: string | null;
+    /**
+     * Optional primary documentation or factual reference links supporting guides or comparisons.
+     */
+    references?:
+      | {
+          label: string;
+          url: string;
+          id?: string | null;
+        }[]
+      | null;
+  };
+  /**
    * Draft/In Review can be set by editors. Publishing, unpublishing, and archiving require explicit publishing authorization.
    */
   editorialStatus: 'draft' | 'in_review' | 'published' | 'archived';
@@ -596,6 +632,46 @@ export interface BlogPost {
   readingTime?: number | null;
   featured?: boolean | null;
   /**
+   * Structured direct-answer summaries, key takeaways, verification dates, and source citations visible on the page.
+   */
+  aeo?: {
+    /**
+     * Helps structure headings, citations, and schema appropriately without inventing unsupported content.
+     */
+    contentType?: ('editorial' | 'guide' | 'comparison' | 'case-study') | null;
+    /**
+     * Concise 1–3 sentence standalone answer rendered visibly near the top of the page for reader clarity and AI search citations.
+     */
+    directAnswer?: string | null;
+    /**
+     * Concise, factual summary points rendered on the page to clarify scope and key takeaways.
+     */
+    keyTakeaways?:
+      | {
+          text: string;
+          id?: string | null;
+        }[]
+      | null;
+    /**
+     * Optional name or team reviewing factual accuracy.
+     */
+    reviewedBy?: string | null;
+    /**
+     * Date factual claims and scope were last reviewed.
+     */
+    lastVerifiedAt?: string | null;
+    /**
+     * Optional primary documentation or factual reference links supporting guides or comparisons.
+     */
+    references?:
+      | {
+          label: string;
+          url: string;
+          id?: string | null;
+        }[]
+      | null;
+  };
+  /**
    * Draft/In Review can be set by editors. Publishing, unpublishing, and archiving require explicit publishing authorization.
    */
   editorialStatus: 'draft' | 'in_review' | 'published' | 'archived';
@@ -808,6 +884,14 @@ export interface Page {
                 | null;
             };
             media?: (string | null) | Media;
+            /**
+             * Optional responsive artwork tailored for narrow mobile viewports.
+             */
+            mobileMedia?: (string | null) | Media;
+            /**
+             * Optional concise summary block rendered cleanly beneath the subheading for AEO clarity.
+             */
+            directAnswer?: string | null;
             id?: string | null;
             blockName?: string | null;
             blockType: 'heroSection';
@@ -815,7 +899,9 @@ export interface Page {
         | {
             eyebrow?: string | null;
             sectionTag?: string | null;
+            maxWidth?: ('narrow' | 'wide') | null;
             sectionTitle?: string | null;
+            directAnswer?: string | null;
             body: {
               root: {
                 type: string;
@@ -834,6 +920,70 @@ export interface Page {
             id?: string | null;
             blockName?: string | null;
             blockType: 'richContent';
+          }
+        | {
+            eyebrow?: string | null;
+            sectionTag?: string | null;
+            alignment?: ('image-right' | 'image-left') | null;
+            heading: string;
+            highlightedPhrase?: string | null;
+            copy: {
+              root: {
+                type: string;
+                children: {
+                  type: any;
+                  version: number;
+                  [k: string]: unknown;
+                }[];
+                direction: ('ltr' | 'rtl') | null;
+                format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+                indent: number;
+                version: number;
+              };
+              [k: string]: unknown;
+            };
+            desktopMedia: string | Media;
+            mobileMedia?: (string | null) | Media;
+            ctaLabel?: string | null;
+            ctaHref?: string | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'imageTextSection';
+          }
+        | {
+            eyebrow?: string | null;
+            sectionTag?: string | null;
+            columns?: ('2' | '3' | '4') | null;
+            heading?: string | null;
+            description?: string | null;
+            items?:
+              | {
+                  title?: string | null;
+                  caption?: string | null;
+                  desktopMedia: string | Media;
+                  mobileMedia?: (string | null) | Media;
+                  href?: string | null;
+                  id?: string | null;
+                }[]
+              | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'imageGallery';
+          }
+        | {
+            eyebrow?: string | null;
+            sectionTag?: string | null;
+            layoutVariant?: ('cards-grid' | 'pillars-directory') | null;
+            heading: string;
+            highlightedPhrase?: string | null;
+            description?: string | null;
+            useAllPublishedServices?: boolean | null;
+            selectedServices?: (string | Service)[] | null;
+            ctaLabel?: string | null;
+            ctaHref?: string | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'servicesShowcase';
           }
         | {
             eyebrow?: string | null;
@@ -941,6 +1091,49 @@ export interface Page {
         | {
             eyebrow?: string | null;
             sectionTag?: string | null;
+            heading?: string | null;
+            description?: string | null;
+            metrics?:
+              | {
+                  value: string;
+                  label: string;
+                  context?: string | null;
+                  /**
+                   * Only publish factual metrics backed by verifiable scope or timeframe notes.
+                   */
+                  sourceNote?: string | null;
+                  id?: string | null;
+                }[]
+              | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'statisticsSection';
+          }
+        | {
+            eyebrow?: string | null;
+            sectionTag?: string | null;
+            heading?: string | null;
+            description?: string | null;
+            items?:
+              | {
+                  quote: string;
+                  authorName: string;
+                  authorRole?: string | null;
+                  company?: string | null;
+                  /**
+                   * Unverified testimonials are never rendered publicly to enforce content integrity.
+                   */
+                  verifiedPermission?: boolean | null;
+                  id?: string | null;
+                }[]
+              | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'testimonialsSection';
+          }
+        | {
+            eyebrow?: string | null;
+            sectionTag?: string | null;
             heading: string;
             description?: string | null;
             ctaLabel?: string | null;
@@ -973,7 +1166,39 @@ export interface Page {
             blockType: 'caseShowcase';
           }
         | {
+            eyebrow?: string | null;
+            sectionTag?: string | null;
+            heading: string;
+            highlightedPhrase?: string | null;
+            description?: string | null;
+            tiers?:
+              | {
+                  name: string;
+                  badge?: string | null;
+                  highlighted?: boolean | null;
+                  priceLabel: string;
+                  billingPeriod?: string | null;
+                  description?: string | null;
+                  features?:
+                    | {
+                        label: string;
+                        id?: string | null;
+                      }[]
+                    | null;
+                  ctaLabel?: string | null;
+                  ctaHref?: string | null;
+                  id?: string | null;
+                }[]
+              | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'pricingSection';
+          }
+        | {
+            eyebrow?: string | null;
             sectionTitle?: string | null;
+            description?: string | null;
+            emitFaqSchema?: boolean | null;
             faqs?:
               | {
                   question: string;
@@ -984,6 +1209,39 @@ export interface Page {
             id?: string | null;
             blockName?: string | null;
             blockType: 'faqSection';
+          }
+        | {
+            eyebrow?: string | null;
+            sectionTag?: string | null;
+            heading?: string | null;
+            description?: string | null;
+            logos?:
+              | {
+                  name: string;
+                  categoryTag?: string | null;
+                  href?: string | null;
+                  logo: string | Media;
+                  id?: string | null;
+                }[]
+              | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'logoShowcase';
+          }
+        | {
+            eyebrow?: string | null;
+            sectionTag?: string | null;
+            heading: string;
+            description?: string | null;
+            sourceType?: ('external' | 'poster-link') | null;
+            durationLabel?: string | null;
+            externalVideoUrl?: string | null;
+            posterDesktop?: (string | null) | Media;
+            posterMobile?: (string | null) | Media;
+            transcriptSummary?: string | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'videoSection';
           }
         | {
             title?: string | null;
@@ -1052,6 +1310,46 @@ export interface Page {
           }
       )[]
     | null;
+  /**
+   * Structured direct-answer summaries, key takeaways, verification dates, and source citations visible on the page.
+   */
+  aeo?: {
+    /**
+     * Helps structure headings, citations, and schema appropriately without inventing unsupported content.
+     */
+    contentType?: ('standard' | 'guide' | 'comparison' | 'case-study' | 'faq-hub') | null;
+    /**
+     * Concise 1–3 sentence standalone answer rendered visibly near the top of the page for reader clarity and AI search citations.
+     */
+    directAnswer?: string | null;
+    /**
+     * Concise, factual summary points rendered on the page to clarify scope and key takeaways.
+     */
+    keyTakeaways?:
+      | {
+          text: string;
+          id?: string | null;
+        }[]
+      | null;
+    /**
+     * Optional name or team reviewing factual accuracy.
+     */
+    reviewedBy?: string | null;
+    /**
+     * Date factual claims and scope were last reviewed.
+     */
+    lastVerifiedAt?: string | null;
+    /**
+     * Optional primary documentation or factual reference links supporting guides or comparisons.
+     */
+    references?:
+      | {
+          label: string;
+          url: string;
+          id?: string | null;
+        }[]
+      | null;
+  };
   /**
    * Draft/In Review can be set by editors. Publishing, unpublishing, and archiving require explicit publishing authorization.
    */
@@ -1142,7 +1440,17 @@ export interface PortfolioProject {
    * e.g. Surat, India · Australia · Jewellery Brand
    */
   countryMarket: string;
-  servicesDelivered: ('SEO' | 'Web Development' | 'Social Media' | 'Google Ads' | 'AI Jewellery Shoot' | 'AI Reels')[];
+  servicesDelivered: (
+    | 'SEO'
+    | 'Web Development'
+    | 'Social Media'
+    | 'Social Media Management'
+    | 'Google Ads'
+    | 'Meta Ads'
+    | 'Shopify Development'
+    | 'AI Jewellery Shoot'
+    | 'AI Reels'
+  )[];
   /**
    * Optional sector classification (e.g. Hospitality, Automotive).
    */
@@ -1318,7 +1626,11 @@ export interface AuditLog {
     | 'ARCHIVE'
     | 'DELETE'
     | 'MEDIA_UPLOAD'
-    | 'SETTINGS_UPDATE';
+    | 'SETTINGS_UPDATE'
+    | 'PUBLISH_WEBHOOK_DISPATCHED'
+    | 'PUBLISH_WEBHOOK_FAILED'
+    | 'PUBLISH_WEBHOOK_DISABLED'
+    | 'PUBLISH_WEBHOOK_UNCONFIGURED';
   resource: string;
   recordId?: string | null;
   actor?: (string | null) | User;
@@ -1328,6 +1640,18 @@ export interface AuditLog {
    * Names of modified non-sensitive fields.
    */
   changedFields?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * Structured non-sensitive event metadata (e.g., publish webhook outcome, event type, HTTP status code, resource slug).
+   */
+  metadata?:
     | {
         [k: string]: unknown;
       }
@@ -1575,6 +1899,26 @@ export interface ServicesSelect<T extends boolean = true> {
       };
   relatedServices?: T;
   sortOrder?: T;
+  aeo?:
+    | T
+    | {
+        directAnswer?: T;
+        keyTakeaways?:
+          | T
+          | {
+              text?: T;
+              id?: T;
+            };
+        reviewedBy?: T;
+        lastVerifiedAt?: T;
+        references?:
+          | T
+          | {
+              label?: T;
+              url?: T;
+              id?: T;
+            };
+      };
   editorialStatus?: T;
   publishedAt?: T;
   publishedBy?: T;
@@ -1647,6 +1991,27 @@ export interface BlogPostsSelect<T extends boolean = true> {
       };
   readingTime?: T;
   featured?: T;
+  aeo?:
+    | T
+    | {
+        contentType?: T;
+        directAnswer?: T;
+        keyTakeaways?:
+          | T
+          | {
+              text?: T;
+              id?: T;
+            };
+        reviewedBy?: T;
+        lastVerifiedAt?: T;
+        references?:
+          | T
+          | {
+              label?: T;
+              url?: T;
+              id?: T;
+            };
+      };
   editorialStatus?: T;
   publishedAt?: T;
   publishedBy?: T;
@@ -1786,6 +2151,8 @@ export interface PagesSelect<T extends boolean = true> {
                         };
                   };
               media?: T;
+              mobileMedia?: T;
+              directAnswer?: T;
               id?: T;
               blockName?: T;
             };
@@ -1794,8 +2161,63 @@ export interface PagesSelect<T extends boolean = true> {
           | {
               eyebrow?: T;
               sectionTag?: T;
+              maxWidth?: T;
               sectionTitle?: T;
+              directAnswer?: T;
               body?: T;
+              id?: T;
+              blockName?: T;
+            };
+        imageTextSection?:
+          | T
+          | {
+              eyebrow?: T;
+              sectionTag?: T;
+              alignment?: T;
+              heading?: T;
+              highlightedPhrase?: T;
+              copy?: T;
+              desktopMedia?: T;
+              mobileMedia?: T;
+              ctaLabel?: T;
+              ctaHref?: T;
+              id?: T;
+              blockName?: T;
+            };
+        imageGallery?:
+          | T
+          | {
+              eyebrow?: T;
+              sectionTag?: T;
+              columns?: T;
+              heading?: T;
+              description?: T;
+              items?:
+                | T
+                | {
+                    title?: T;
+                    caption?: T;
+                    desktopMedia?: T;
+                    mobileMedia?: T;
+                    href?: T;
+                    id?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        servicesShowcase?:
+          | T
+          | {
+              eyebrow?: T;
+              sectionTag?: T;
+              layoutVariant?: T;
+              heading?: T;
+              highlightedPhrase?: T;
+              description?: T;
+              useAllPublishedServices?: T;
+              selectedServices?: T;
+              ctaLabel?: T;
+              ctaHref?: T;
               id?: T;
               blockName?: T;
             };
@@ -1903,6 +2325,45 @@ export interface PagesSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
+        statisticsSection?:
+          | T
+          | {
+              eyebrow?: T;
+              sectionTag?: T;
+              heading?: T;
+              description?: T;
+              metrics?:
+                | T
+                | {
+                    value?: T;
+                    label?: T;
+                    context?: T;
+                    sourceNote?: T;
+                    id?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        testimonialsSection?:
+          | T
+          | {
+              eyebrow?: T;
+              sectionTag?: T;
+              heading?: T;
+              description?: T;
+              items?:
+                | T
+                | {
+                    quote?: T;
+                    authorName?: T;
+                    authorRole?: T;
+                    company?: T;
+                    verifiedPermission?: T;
+                    id?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
         caseShowcase?:
           | T
           | {
@@ -1938,10 +2399,43 @@ export interface PagesSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
+        pricingSection?:
+          | T
+          | {
+              eyebrow?: T;
+              sectionTag?: T;
+              heading?: T;
+              highlightedPhrase?: T;
+              description?: T;
+              tiers?:
+                | T
+                | {
+                    name?: T;
+                    badge?: T;
+                    highlighted?: T;
+                    priceLabel?: T;
+                    billingPeriod?: T;
+                    description?: T;
+                    features?:
+                      | T
+                      | {
+                          label?: T;
+                          id?: T;
+                        };
+                    ctaLabel?: T;
+                    ctaHref?: T;
+                    id?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
         faqSection?:
           | T
           | {
+              eyebrow?: T;
               sectionTitle?: T;
+              description?: T;
+              emitFaqSchema?: T;
               faqs?:
                 | T
                 | {
@@ -1949,6 +2443,41 @@ export interface PagesSelect<T extends boolean = true> {
                     answer?: T;
                     id?: T;
                   };
+              id?: T;
+              blockName?: T;
+            };
+        logoShowcase?:
+          | T
+          | {
+              eyebrow?: T;
+              sectionTag?: T;
+              heading?: T;
+              description?: T;
+              logos?:
+                | T
+                | {
+                    name?: T;
+                    categoryTag?: T;
+                    href?: T;
+                    logo?: T;
+                    id?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        videoSection?:
+          | T
+          | {
+              eyebrow?: T;
+              sectionTag?: T;
+              heading?: T;
+              description?: T;
+              sourceType?: T;
+              durationLabel?: T;
+              externalVideoUrl?: T;
+              posterDesktop?: T;
+              posterMobile?: T;
+              transcriptSummary?: T;
               id?: T;
               blockName?: T;
             };
@@ -2017,6 +2546,27 @@ export interface PagesSelect<T extends boolean = true> {
               showStudioDetails?: T;
               id?: T;
               blockName?: T;
+            };
+      };
+  aeo?:
+    | T
+    | {
+        contentType?: T;
+        directAnswer?: T;
+        keyTakeaways?:
+          | T
+          | {
+              text?: T;
+              id?: T;
+            };
+        reviewedBy?: T;
+        lastVerifiedAt?: T;
+        references?:
+          | T
+          | {
+              label?: T;
+              url?: T;
+              id?: T;
             };
       };
   editorialStatus?: T;
@@ -2329,6 +2879,7 @@ export interface AuditLogsSelect<T extends boolean = true> {
   actorEmail?: T;
   summary?: T;
   changedFields?: T;
+  metadata?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -2416,9 +2967,62 @@ export interface WebsiteSetting {
         id?: string | null;
       }[]
     | null;
+  /**
+   * Optional override for main header links & dropdown menus. Leaves default site navigation active when empty.
+   */
+  headerNavItems?:
+    | {
+        label: string;
+        href: string;
+        navType?: ('link' | 'services-megamenu' | 'dropdown') | null;
+        external?: boolean | null;
+        dropdownItems?:
+          | {
+              label: string;
+              href: string;
+              badge?: string | null;
+              description?: string | null;
+              id?: string | null;
+            }[]
+          | null;
+        id?: string | null;
+      }[]
+    | null;
+  headerCta?: {
+    /**
+     * Defaults to 'Start a Project' if blank.
+     */
+    label?: string | null;
+    /**
+     * Defaults to '/contact' if blank.
+     */
+    href?: string | null;
+  };
+  /**
+   * Optional override for footer link columns. Leaves default agency/practice columns intact when empty.
+   */
+  footerColumns?:
+    | {
+        heading: string;
+        links?:
+          | {
+              label: string;
+              href: string;
+              external?: boolean | null;
+              id?: string | null;
+            }[]
+          | null;
+        id?: string | null;
+      }[]
+    | null;
   defaultSeoTitle?: string | null;
   defaultSeoDescription?: string | null;
   defaultOgImage?: (string | null) | Media;
+  defaultTwitterHandle?: string | null;
+  /**
+   * Concise factual summary describing Talentwave Digital for /llms.txt and global knowledge panels.
+   */
+  llmsSummary?: string | null;
   footerText?: string | null;
   legalLinks?:
     | {
@@ -2472,9 +3076,49 @@ export interface WebsiteSettingsSelect<T extends boolean = true> {
         isVerified?: T;
         id?: T;
       };
+  headerNavItems?:
+    | T
+    | {
+        label?: T;
+        href?: T;
+        navType?: T;
+        external?: T;
+        dropdownItems?:
+          | T
+          | {
+              label?: T;
+              href?: T;
+              badge?: T;
+              description?: T;
+              id?: T;
+            };
+        id?: T;
+      };
+  headerCta?:
+    | T
+    | {
+        label?: T;
+        href?: T;
+      };
+  footerColumns?:
+    | T
+    | {
+        heading?: T;
+        links?:
+          | T
+          | {
+              label?: T;
+              href?: T;
+              external?: T;
+              id?: T;
+            };
+        id?: T;
+      };
   defaultSeoTitle?: T;
   defaultSeoDescription?: T;
   defaultOgImage?: T;
+  defaultTwitterHandle?: T;
+  llmsSummary?: T;
   footerText?: T;
   legalLinks?:
     | T

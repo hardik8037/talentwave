@@ -9,7 +9,10 @@ import {
   createCollectionAuditAfterChangeHook,
   createCollectionAuditAfterDeleteHook,
 } from "@/lib/audit/logger";
-import { createPublishDispatchAfterChangeHook } from "@/lib/publishing/dispatch";
+import {
+  createPublishDispatchAfterChangeHook,
+  createPublishDispatchAfterDeleteHook,
+} from "@/lib/publishing/dispatch";
 import {
   createEditorialBeforeChangeHook,
   createPublicReadDefaultDepthHook,
@@ -17,6 +20,7 @@ import {
 import { createSlugField } from "@/fields/slug";
 import { createEditorialFields } from "@/fields/editorial";
 import { createSeoField } from "@/fields/seo";
+import { createAeoField, PAGE_AEO_CONTENT_TYPE_OPTIONS } from "@/fields/aeo";
 import { cmsRichTextEditor } from "@/lib/lexical/editor";
 import { PAGE_BLOCKS } from "@/fields/pageBlocks";
 import { validateSafeHref } from "@/lib/validation/urls";
@@ -49,7 +53,10 @@ export const Pages: CollectionConfig = {
       createCollectionAuditAfterChangeHook("Page"),
       createPublishDispatchAfterChangeHook("pages"),
     ],
-    afterDelete: [createCollectionAuditAfterDeleteHook("Page")],
+    afterDelete: [
+      createCollectionAuditAfterDeleteHook("Page"),
+      createPublishDispatchAfterDeleteHook("pages"),
+    ],
   },
   fields: [
     {
@@ -57,6 +64,19 @@ export const Pages: CollectionConfig = {
       type: "text",
       required: true,
       maxLength: 140,
+      hooks: {
+        beforeDuplicate: [
+          ({ value }) => {
+            if (typeof value === "string" && value.trim().length > 0) {
+              const trimmed = value.trim();
+              return trimmed.endsWith("(Copy)")
+                ? trimmed
+                : `${trimmed.slice(0, 130)} (Copy)`;
+            }
+            return "Untitled Page (Copy)";
+          },
+        ],
+      },
     },
     createSlugField("title"),
     {
@@ -217,6 +237,11 @@ export const Pages: CollectionConfig = {
       type: "blocks",
       blocks: PAGE_BLOCKS,
     },
+    createAeoField({
+      includeContentType: true,
+      contentTypeDefault: "standard",
+      contentTypeOptions: PAGE_AEO_CONTENT_TYPE_OPTIONS,
+    }),
     ...createEditorialFields(),
     createSeoField(),
   ],

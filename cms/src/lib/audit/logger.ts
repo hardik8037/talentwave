@@ -19,7 +19,11 @@ export type AuditActionType =
   | "ARCHIVE"
   | "DELETE"
   | "MEDIA_UPLOAD"
-  | "SETTINGS_UPDATE";
+  | "SETTINGS_UPDATE"
+  | "PUBLISH_WEBHOOK_DISPATCHED"
+  | "PUBLISH_WEBHOOK_FAILED"
+  | "PUBLISH_WEBHOOK_DISABLED"
+  | "PUBLISH_WEBHOOK_UNCONFIGURED";
 
 const SENSITIVE_FIELD_KEYS = new Set([
   "password",
@@ -36,6 +40,11 @@ const SENSITIVE_FIELD_KEYS = new Set([
   "secret",
   "apiKey",
   "sourceIpHash",
+  "pat",
+  "authorization",
+  "githubDeployPat",
+  "webhookSecret",
+  "privateKey",
 ]);
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -79,8 +88,41 @@ export interface RecordAuditEntryArgs {
   recordId?: string | null;
   summary: string;
   changedFields?: string[];
+  metadata?: Record<string, unknown> | null;
   actorId?: string | null;
   actorEmail?: string | null;
+}
+
+function sanitizeAuditMetadataValue(value: unknown, depth = 0): unknown {
+  if (depth > 4) {
+    return "[Truncated]";
+  }
+  if (
+    value === null ||
+    value === undefined ||
+    typeof value === "string" ||
+    typeof value === "number" ||
+    typeof value === "boolean"
+  ) {
+    return value;
+  }
+  if (Array.isArray(value)) {
+    return value.slice(0, 50).map((item) => sanitizeAuditMetadataValue(item, depth + 1));
+  }
+  if (isPlainObject(value)) {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value)) {
+      if (
+        SENSITIVE_FIELD_KEYS.has(k) ||
+        /(secret|token|password|pat|authorization|apikey|privatekey)/i.test(k)
+      ) {
+        continue;
+      }
+      out[k] = sanitizeAuditMetadataValue(v, depth + 1);
+    }
+    return out;
+  }
+  return String(value);
 }
 
 /**
@@ -93,6 +135,7 @@ export async function recordAuditLog({
   recordId,
   summary,
   changedFields = [],
+  metadata = null,
   actorId,
   actorEmail,
 }: RecordAuditEntryArgs): Promise<void> {
@@ -101,6 +144,10 @@ export async function recordAuditLog({
   }
 
   const safeFields = changedFields.filter((f) => !SENSITIVE_FIELD_KEYS.has(f));
+  const safeMetadata =
+    metadata && isPlainObject(metadata)
+      ? (sanitizeAuditMetadataValue(metadata) as Record<string, unknown>)
+      : null;
   const resolvedActorId = actorId ?? req.user?.id ?? null;
   const resolvedActorEmail =
     actorEmail ??
@@ -117,6 +164,7 @@ export async function recordAuditLog({
       recordId: recordId || "",
       summary: summary.slice(0, 500),
       changedFields: safeFields,
+      metadata: safeMetadata,
       timestamp: new Date().toISOString(),
     },
     overrideAccess: true,

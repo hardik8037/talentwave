@@ -3,6 +3,7 @@ import {
   getBlogCatalogFromSource,
   getPagesCatalogFromSource,
   getServicesCatalogFromSource,
+  isPublishableDynamicCmsPage,
 } from "@/lib/cms";
 
 export const dynamic = "force-static";
@@ -59,12 +60,18 @@ export async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
 
   const serviceRoutes: MetadataRoute.Sitemap = servicesCatalog.services
     .filter((service) => service.cmsSeo?.robots?.noIndex !== true)
-    .map((service) => ({
-      url: `${CANONICAL_SITE_ORIGIN}/services/${service.slug}`,
-      lastModified: now,
-      changeFrequency: "monthly" as const,
-      priority: 0.8,
-    }));
+    .map((service) => {
+      const parsedDate = new Date(
+        service.updatedAt || service.publishedAt || ""
+      );
+      const lastModified = Number.isNaN(parsedDate.getTime()) ? now : parsedDate;
+      return {
+        url: `${CANONICAL_SITE_ORIGIN}/services/${service.slug}`,
+        lastModified,
+        changeFrequency: "monthly" as const,
+        priority: 0.8,
+      };
+    });
 
   const blogRoutes: MetadataRoute.Sitemap = blogCatalog.articles
     .filter((article) => article.isPublished && article.seoMeta?.robots?.noIndex !== true)
@@ -79,7 +86,24 @@ export async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
       };
     });
 
-  return [...staticRoutes, ...serviceRoutes, ...blogRoutes];
+  const dynamicPageRoutes: MetadataRoute.Sitemap = pagesCatalog.pages
+    .filter(
+      (page) =>
+        isPublishableDynamicCmsPage(page) &&
+        page.seoMeta?.robots?.noIndex !== true
+    )
+    .map((page) => {
+      const parsedDate = new Date(page.updatedAt || page.publishedAt || "");
+      const lastModified = Number.isNaN(parsedDate.getTime()) ? now : parsedDate;
+      return {
+        url: `${CANONICAL_SITE_ORIGIN}/${page.slug}`,
+        lastModified,
+        changeFrequency: "monthly" as const,
+        priority: 0.7,
+      };
+    });
+
+  return [...staticRoutes, ...dynamicPageRoutes, ...serviceRoutes, ...blogRoutes];
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {

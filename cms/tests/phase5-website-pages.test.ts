@@ -143,17 +143,25 @@ describe("Phase 5 Website Pages Schema, Security & Core Pages Migration", () => 
     await payload.destroy();
   });
 
-  test("1. Pages collection schema includes blog-overview template, legalMeta, heroConfig, Twitter SEO fields, and all 12 blocks", () => {
+  test("1. Pages collection schema includes blog-overview template, legalMeta, heroConfig, Twitter SEO fields, and all 20 blocks", () => {
     const blockSlugs = PAGE_BLOCKS.map((block) => block.slug);
     assert.deepEqual(blockSlugs, [
       "heroSection",
       "richContent",
+      "imageTextSection",
+      "imageGallery",
+      "servicesShowcase",
       "featureGrid",
       "processSteps",
       "comparisonTable",
       "principleRows",
+      "statisticsSection",
+      "testimonialsSection",
       "caseShowcase",
+      "pricingSection",
       "faqSection",
+      "logoShowcase",
+      "videoSection",
       "mediaShowcase",
       "callToAction",
       "newsletterSection",

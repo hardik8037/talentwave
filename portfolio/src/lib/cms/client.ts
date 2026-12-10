@@ -163,6 +163,7 @@ export function mapCmsDocToPortfolioProject(
     featured: doc.featured !== false,
     displayOrder: typeof doc.displayOrder === "number" ? doc.displayOrder : 0,
     publishedAt: doc.publishedAt ?? null,
+    updatedAt: doc.updatedAt ?? null,
   };
 }
 

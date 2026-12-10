@@ -44,6 +44,10 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "https://work.talentwavedigital.com",
   },
+  robots: {
+    index: true,
+    follow: true,
+  },
   openGraph: {
     type: "website",
     url: "https://work.talentwavedigital.com",

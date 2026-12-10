@@ -6,10 +6,19 @@ import Link from "next/link";
 import { ChevronDown, ArrowRight, Phone, Mail, MapPin } from "lucide-react";
 import { MAIN_NAV_ITEMS, SERVICE_CATEGORIES, type ServiceCategory } from "@/data/navigation";
 import { siteConfig, type SiteConfig } from "@/config/site";
+import type { CmsHeaderNavItem, CmsNavigationConfig } from "@/lib/cms";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { getSocialIcon } from "@/components/ui/social-icons";
 import { cn } from "@/lib/utils";
+
+const FALLBACK_MOBILE_NAV_ITEMS: CmsHeaderNavItem[] = MAIN_NAV_ITEMS.map((item) => ({
+  label: item.label,
+  href: item.href,
+  navType: item.hasMegaMenu ? "services-megamenu" : "link",
+  external: item.external === true,
+  dropdownItems: [],
+}));
 
 interface MobileNavProps {
   isOpen: boolean;
@@ -17,7 +26,7 @@ interface MobileNavProps {
   activePath: string;
   triggerRef?: React.RefObject<HTMLButtonElement | null>;
   serviceCategories?: ServiceCategory[];
-  site?: SiteConfig;
+  site?: SiteConfig & { navigation?: CmsNavigationConfig };
 }
 
 export const MobileNav: React.FC<MobileNavProps> = ({
@@ -26,11 +35,23 @@ export const MobileNav: React.FC<MobileNavProps> = ({
   activePath,
   triggerRef,
   serviceCategories = SERVICE_CATEGORIES,
-  site = siteConfig,
+  site: rawSite,
 }) => {
-  const [isServicesExpanded, setIsServicesExpanded] = React.useState(false);
+  const site: SiteConfig & { navigation?: CmsNavigationConfig } = rawSite ?? siteConfig;
+  const [expandedKey, setExpandedKey] = React.useState<string | null>(null);
   const [isMounted, setIsMounted] = React.useState(false);
   const containerRef = React.useRef<HTMLDivElement>(null);
+
+  const navItems = React.useMemo<CmsHeaderNavItem[]>(() => {
+    const cmsItems = site.navigation?.headerNavItems;
+    return cmsItems && cmsItems.length > 0 ? cmsItems : FALLBACK_MOBILE_NAV_ITEMS;
+  }, [site.navigation?.headerNavItems]);
+
+  const headerCta = React.useMemo(() => {
+    const label = site.navigation?.headerCta?.label?.trim() || "Start a Project";
+    const href = site.navigation?.headerCta?.href?.trim() || "/contact";
+    return { label, href };
+  }, [site.navigation?.headerCta]);
 
   React.useEffect(() => {
     setIsMounted(true);
@@ -43,7 +64,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({
       containerRef.current?.focus();
     } else {
       document.body.style.overflow = "";
-      setIsServicesExpanded(false);
+      setExpandedKey(null);
       // Restore focus to trigger button
       triggerRef?.current?.focus();
     }
@@ -106,29 +127,31 @@ export const MobileNav: React.FC<MobileNavProps> = ({
       <div className="space-y-6">
         {/* Navigation Link List */}
         <nav className="space-y-1" aria-label="Mobile Navigation Menu">
-          {MAIN_NAV_ITEMS.map((item) => {
+          {navItems.map((item) => {
+            const itemKey = `${item.label}-${item.href}`;
             const isActive = !item.external && activePath === item.href;
+            const isExpanded = expandedKey === itemKey;
 
-            if (item.hasMegaMenu) {
+            if (item.navType === "services-megamenu") {
               return (
-                <div key={item.href} className="border-b border-white/[0.06] pb-2">
+                <div key={itemKey} className="border-b border-white/[0.06] pb-2">
                   <button
                     type="button"
-                    onClick={() => setIsServicesExpanded(!isServicesExpanded)}
-                    aria-expanded={isServicesExpanded}
+                    onClick={() => setExpandedKey(isExpanded ? null : itemKey)}
+                    aria-expanded={isExpanded}
                     className="flex w-full items-center justify-between py-3.5 font-display text-xl font-medium tracking-tight text-white/90 hover:text-cyan transition-colors cursor-pointer text-left"
                   >
                     <span>{item.label}</span>
                     <ChevronDown
                       className={cn(
                         "w-5 h-5 text-secondary-text transition-transform duration-200",
-                        isServicesExpanded && "rotate-180 text-cyan"
+                        isExpanded && "rotate-180 text-cyan"
                       )}
                     />
                   </button>
 
                   {/* Expandable Services Accordion */}
-                  {isServicesExpanded && (
+                  {isExpanded && (
                     <div className="pl-4 pr-2 py-3 space-y-6 border-l border-white/[0.12] mt-2 animate-in slide-in-from-top-2 duration-200">
                       <Link
                         href="/services"
@@ -174,11 +197,69 @@ export const MobileNav: React.FC<MobileNavProps> = ({
               );
             }
 
+            if (item.navType === "dropdown" && item.dropdownItems.length > 0) {
+              return (
+                <div key={itemKey} className="border-b border-white/[0.06] pb-2">
+                  <button
+                    type="button"
+                    onClick={() => setExpandedKey(isExpanded ? null : itemKey)}
+                    aria-expanded={isExpanded}
+                    className="flex w-full items-center justify-between py-3.5 font-display text-xl font-medium tracking-tight text-white/90 hover:text-cyan transition-colors cursor-pointer text-left"
+                  >
+                    <span>{item.label}</span>
+                    <ChevronDown
+                      className={cn(
+                        "w-5 h-5 text-secondary-text transition-transform duration-200",
+                        isExpanded && "rotate-180 text-cyan"
+                      )}
+                    />
+                  </button>
+
+                  {isExpanded && (
+                    <div className="pl-4 pr-2 py-3 space-y-2.5 border-l border-white/[0.12] mt-2 animate-in slide-in-from-top-2 duration-200">
+                      <Link
+                        href={item.href}
+                        onClick={onClose}
+                        className="font-display text-xs uppercase tracking-wider font-semibold text-cyan flex items-center gap-1.5 hover:underline"
+                      >
+                        <span>{item.label} Overview</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </Link>
+                      <ul className="space-y-2">
+                        {item.dropdownItems.map((sub) => (
+                          <li key={`${sub.label}-${sub.href}`}>
+                            <Link
+                              href={sub.href}
+                              onClick={onClose}
+                              className="block py-1 text-sm text-secondary-text hover:text-primary-text transition-colors"
+                            >
+                              <div className="flex items-center gap-2">
+                                <span className="font-medium text-white/90 text-sm">
+                                  {sub.label}
+                                </span>
+                                {sub.badge ? (
+                                  <Badge variant="cyan" size="sm">
+                                    {sub.badge}
+                                  </Badge>
+                                ) : null}
+                              </div>
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              );
+            }
+
             if (item.external) {
               return (
-                <div key={item.href} className="border-b border-white/[0.06] pb-2">
+                <div key={itemKey} className="border-b border-white/[0.06] pb-2">
                   <a
                     href={item.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
                     onClick={onClose}
                     className="flex items-center justify-between py-3.5 font-display text-xl tracking-tight transition-colors text-white/90 hover:text-cyan font-medium"
                   >
@@ -189,7 +270,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({
             }
 
             return (
-              <div key={item.href} className="border-b border-white/[0.06] pb-2">
+              <div key={itemKey} className="border-b border-white/[0.06] pb-2">
                 <Link
                   href={item.href}
                   onClick={onClose}
@@ -214,9 +295,9 @@ export const MobileNav: React.FC<MobileNavProps> = ({
       {/* Mobile Footer CTAs & Official Direct Contact Channels */}
       <div className="pt-8 border-t border-white/[0.08] space-y-5 pb-12 mt-8">
         <div className="space-y-3">
-          <Link href="/contact" onClick={onClose} className="block w-full">
+          <Link href={headerCta.href} onClick={onClose} className="block w-full">
             <Button variant="primary" size="lg" fullWidth rightIcon={<ArrowRight className="w-4 h-4" />}>
-              Start a Project
+              {headerCta.label}
             </Button>
           </Link>
           <Link href="/contact" onClick={onClose} className="block w-full">

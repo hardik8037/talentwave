@@ -38,19 +38,19 @@ function PortfolioHeroComponent({
     },
     {
       index: "02 // MARKETS",
-      value: `0${distinctCountriesCount}`,
+      value: String(distinctCountriesCount).padStart(2, "0"),
       label: "Global Regions (IN & AU)",
       isGold: false,
     },
     {
       index: "03 // CAPABILITIES",
-      value: `0${serviceCount}`,
+      value: String(serviceCount).padStart(2, "0"),
       label: "Core Digital Services",
       isGold: false,
     },
     {
       index: "04 // AI CREATIVE",
-      value: `0${jewelleryCount}`,
+      value: String(jewelleryCount).padStart(2, "0"),
       label: "Jewellery Houses",
       isGold: true,
     },

@@ -9,6 +9,10 @@ import {
   getServicesCatalogFromSource,
   getSiteConfigFromSource,
 } from "@/lib/cms";
+import {
+  buildBreadcrumbJsonLd,
+  buildWebPageJsonLd,
+} from "@/lib/seo/jsonld";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import { LiquidGlassPanel, LiquidGlassBadge } from "@/components/ui/liquid-glass";
 import { Button } from "@/components/ui/button";
@@ -60,8 +64,49 @@ export default async function ServicesIndexPage() {
   const ctaLabel = ctaSection?.buttonLabel?.trim() || "Discuss Your Project";
   const ctaHref = ctaSection?.buttonHref?.trim() || "/contact";
 
+  const servicesCollectionJsonLd = buildWebPageJsonLd({
+    pageType: "CollectionPage",
+    pathname: "/services",
+    canonicalOverride: page?.seoMeta?.canonicalUrl,
+    name: page?.seoMeta?.seoTitle || SERVICES_FALLBACK_TITLE,
+    description:
+      page?.seoMeta?.metaDescription ||
+      page?.summary ||
+      SERVICES_FALLBACK_DESCRIPTION,
+    datePublished: page?.publishedAt,
+    dateModified: page?.updatedAt,
+    hasBreadcrumb: true,
+    mainEntity: {
+      "@type": "ItemList",
+      numberOfItems: services.length,
+      itemListElement: services.map((svc, idx) => ({
+        "@type": "ListItem",
+        position: idx + 1,
+        name: svc.title,
+        url: `https://talentwavedigital.com/services/${svc.slug}`,
+      })),
+    },
+  });
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd(
+    [
+      { name: "Home", path: "/" },
+      { name: "Services", path: "/services" },
+    ],
+    "/services"
+  );
+
   return (
     <main className="relative min-h-screen bg-[#08090B] text-primary-text selection:bg-[#0CC0FD]/30 selection:text-white pt-32 sm:pt-36 pb-12 sm:pb-16">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(servicesCollectionJsonLd) }}
+      />
+      {breadcrumbJsonLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+        />
+      )}
       {/* Background Ambience */}
       <div
         className="absolute top-16 left-1/2 -translate-x-1/2 w-[850px] h-[450px] pointer-events-none -z-10 opacity-60"

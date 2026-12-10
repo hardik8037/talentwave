@@ -7,6 +7,10 @@ import {
   getPageBySlugFromSource,
   getSiteConfigFromSource,
 } from "@/lib/cms";
+import {
+  buildBreadcrumbJsonLd,
+  buildWebPageJsonLd,
+} from "@/lib/seo/jsonld";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import { LexicalRenderer } from "@/components/blog/lexical-renderer";
 import { LiquidGlassBadge } from "@/components/ui/liquid-glass";
@@ -43,8 +47,35 @@ export default async function PrivacyPolicyPage() {
   const pageTitle = page?.title?.trim() || "Privacy Policy";
   const showContactCard = page?.legalMeta?.showContactCard !== false;
 
+  const privacyWebPageJsonLd = buildWebPageJsonLd({
+    pathname: "/privacy-policy",
+    canonicalOverride: page?.seoMeta?.canonicalUrl,
+    name: page?.seoMeta?.seoTitle || PRIVACY_FALLBACK_TITLE,
+    description: page?.seoMeta?.metaDescription || page?.summary || PRIVACY_FALLBACK_DESCRIPTION,
+    datePublished: page?.publishedAt,
+    dateModified: page?.updatedAt,
+    hasBreadcrumb: true,
+  });
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd(
+    [
+      { name: "Home", path: "/" },
+      { name: pageTitle, path: "/privacy-policy" },
+    ],
+    "/privacy-policy"
+  );
+
   return (
     <main className="min-h-screen bg-[#08090B] text-primary-text pt-32 pb-24 selection:bg-[#0CC0FD]/30 selection:text-white">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(privacyWebPageJsonLd) }}
+      />
+      {breadcrumbJsonLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+        />
+      )}
       <div className="w-full px-5 sm:px-8 lg:px-12 xl:px-16 max-w-4xl mx-auto">
         {/* Breadcrumb Trail */}
         <nav aria-label="Breadcrumb" className="mb-6">

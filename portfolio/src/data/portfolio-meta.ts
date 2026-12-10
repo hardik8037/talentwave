@@ -2,7 +2,16 @@ import type { PortfolioGrowthTrack, PortfolioProjectItem, PortfolioServiceName }
 
 export interface CoreServiceMeta {
   name: PortfolioServiceName;
-  icon: "search" | "code-2" | "share-2" | "target" | "sparkles" | "clapperboard";
+  icon:
+    | "search"
+    | "code-2"
+    | "share-2"
+    | "target"
+    | "sparkles"
+    | "clapperboard"
+    | "megaphone"
+    | "shopping-bag"
+    | "users";
   description: string;
   isAiCreative?: boolean;
 }
@@ -41,6 +50,24 @@ export const CORE_SERVICES_META: CoreServiceMeta[] = [
     icon: "target",
     description:
       "Targeted paid search campaigns structured to drive qualified leads to high-value service pages.",
+  },
+  {
+    name: "Meta Ads",
+    icon: "megaphone",
+    description:
+      "Targeted Facebook and Instagram advertising campaigns structured to reach commercial audiences.",
+  },
+  {
+    name: "Social Media Management",
+    icon: "users",
+    description:
+      "Structured content planning and ongoing social media account management for active brand channels.",
+  },
+  {
+    name: "Shopify Development",
+    icon: "shopping-bag",
+    description:
+      "Custom Shopify storefront setup and e-commerce development tailored for online retail brands.",
   },
   {
     name: "AI Jewellery Shoot",
@@ -123,6 +150,129 @@ export const PORTFOLIO_SOCIAL_LINKS = [
  * (e.g. `npm run build:fallback` offline CI smoke builds). Production builds always fetch from Payload CMS.
  */
 export const FALLBACK_PORTFOLIO_PROJECTS: PortfolioProjectItem[] = [
+  {
+    id: "fallback-mrp-shop",
+    slug: "mrp-shop",
+    title: "MRP Shop",
+    clientName: "MRP Shop",
+    clientDomain: "mrpshop.in",
+    clientWebsiteUrl: "https://mrpshop.in/",
+    growthTrack: "india",
+    trackLabel: "India · Local Growth",
+    countryMarket: "India",
+    category: "E-Commerce",
+    servicesDelivered: [
+      "Google Ads",
+      "Meta Ads",
+      "Social Media Management",
+      "Web Development",
+    ],
+    shortDescription:
+      "Digital advertising, social media management and website development.",
+    detailedParagraphs: [
+      "Digital advertising, social media management and website development.",
+    ],
+    ctaLabel: null,
+    ctaUrl: null,
+    projectLogo: null,
+    featuredImage: null,
+    galleryImages: [],
+    featured: true,
+    displayOrder: -4,
+    publishedAt: null,
+  },
+  {
+    id: "fallback-ganga-fashions",
+    slug: "ganga-fashions",
+    title: "Ganga Fashions",
+    clientName: "Ganga Fashions",
+    clientDomain: "gangafashions.com",
+    clientWebsiteUrl: "https://gangafashions.com/",
+    growthTrack: "india",
+    trackLabel: "India · Local Growth",
+    countryMarket: "India",
+    category: "Fashion & Apparel",
+    servicesDelivered: ["SEO"],
+    shortDescription: "Search engine optimization.",
+    detailedParagraphs: ["Search engine optimization."],
+    ctaLabel: null,
+    ctaUrl: null,
+    projectLogo: null,
+    featuredImage: null,
+    galleryImages: [],
+    featured: true,
+    displayOrder: -3,
+    publishedAt: null,
+  },
+  {
+    id: "fallback-atv-bike-india",
+    slug: "atv-bike-india",
+    title: "ATV Bike India",
+    clientName: "ATV Bike India",
+    clientDomain: "atvbikeindia.com",
+    clientWebsiteUrl: "https://atvbikeindia.com/",
+    growthTrack: "india",
+    trackLabel: "India · Local Growth",
+    countryMarket: "India",
+    category: "Automotive & Powersports",
+    servicesDelivered: ["SEO"],
+    shortDescription: "Search engine optimization.",
+    detailedParagraphs: ["Search engine optimization."],
+    ctaLabel: null,
+    ctaUrl: null,
+    projectLogo: null,
+    featuredImage: null,
+    galleryImages: [],
+    featured: true,
+    displayOrder: -2,
+    publishedAt: null,
+  },
+  {
+    id: "fallback-norbu-ai",
+    slug: "norbu-ai",
+    title: "Norbu.ai",
+    clientName: "Norbu.ai",
+    clientDomain: "norbu.ai",
+    clientWebsiteUrl: "https://norbu.ai/",
+    growthTrack: "india",
+    trackLabel: "India · Local Growth",
+    countryMarket: "India",
+    category: "AI & Technology",
+    servicesDelivered: ["Google Ads", "Meta Ads", "Social Media Management"],
+    shortDescription: "Digital advertising and social media management.",
+    detailedParagraphs: ["Digital advertising and social media management."],
+    ctaLabel: null,
+    ctaUrl: null,
+    projectLogo: null,
+    featuredImage: null,
+    galleryImages: [],
+    featured: true,
+    displayOrder: -1,
+    publishedAt: null,
+  },
+  {
+    id: "fallback-craftkriti",
+    slug: "craftkriti",
+    title: "Craftkriti",
+    clientName: "Craftkriti",
+    clientDomain: "craftkriti.com",
+    clientWebsiteUrl: "https://craftkriti.com/",
+    growthTrack: "india",
+    trackLabel: "India · Local Growth",
+    countryMarket: "India",
+    category: "E-Commerce",
+    servicesDelivered: ["Shopify Development"],
+    shortDescription: "Shopify store development.",
+    detailedParagraphs: ["Shopify store development."],
+    ctaLabel: null,
+    ctaUrl: null,
+    projectLogo: null,
+    featuredImage: null,
+    galleryImages: [],
+    featured: true,
+    displayOrder: 0,
+    publishedAt: null,
+  },
   {
     id: "fallback-hotel-vd-rooms",
     slug: "hotel-vd-rooms",

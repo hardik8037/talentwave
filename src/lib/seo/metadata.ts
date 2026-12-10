@@ -144,6 +144,12 @@ export function buildServicePageMetadata(
       card: "summary_large_image",
       title: ogTitle,
       description: ogDescription,
+      ...(siteConfig.defaultTwitterHandle
+        ? {
+            site: siteConfig.defaultTwitterHandle,
+            creator: siteConfig.defaultTwitterHandle,
+          }
+        : {}),
       ...(ogImageUrl ? { images: [ogImageUrl] } : {}),
     },
   };
@@ -229,6 +235,12 @@ export function buildBlogPostMetadata(
       card: "summary_large_image",
       title: ogTitle,
       description: ogDescription,
+      ...(siteConfig.defaultTwitterHandle
+        ? {
+            site: siteConfig.defaultTwitterHandle,
+            creator: siteConfig.defaultTwitterHandle,
+          }
+        : {}),
       ...(coverImageAbs ? { images: [coverImageAbs] } : {}),
     },
   };
@@ -303,6 +315,12 @@ export function buildPageMetadata(
       card: "summary_large_image",
       title: twitterTitle,
       description: twitterDescription,
+      ...(siteConfig.defaultTwitterHandle
+        ? {
+            site: siteConfig.defaultTwitterHandle,
+            creator: siteConfig.defaultTwitterHandle,
+          }
+        : {}),
       ...(ogImageUrl ? { images: [ogImageUrl] } : {}),
     },
   };

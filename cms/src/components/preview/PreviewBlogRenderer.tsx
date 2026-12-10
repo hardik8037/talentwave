@@ -17,6 +17,7 @@ import {
   type PreviewBlogArticle,
 } from "@/lib/preview/mappers";
 import { PreviewLexicalRenderer } from "./PreviewLexicalRenderer";
+import { PreviewAeoSummary } from "./PreviewPageBlocks";
 import {
   LiquidGlassBadge,
   LiquidGlassPanel,
@@ -214,6 +215,7 @@ export function PreviewBlogRenderer({
       </header>
 
       {/* 02. ARTICLE BODY & TABLE OF CONTENTS */}
+      <PreviewAeoSummary aeo={article.aeo} siteOrigin={siteOrigin} />
       <article className="w-full py-10 sm:py-16">
         <div className="container-fluid max-w-5xl">
           <div className="relative aspect-16/9 w-full rounded-2xl overflow-hidden border border-white/[0.08] mb-12 sm:mb-16">

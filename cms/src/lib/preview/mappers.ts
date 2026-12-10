@@ -73,6 +73,44 @@ export interface PreviewPageLegalMeta {
   showContactCard?: boolean | null;
 }
 
+export interface PreviewAeoReference {
+  label: string;
+  url: string;
+}
+
+export interface PreviewAeoData {
+  contentType?: string | null;
+  directAnswer?: string | null;
+  keyTakeaways: string[];
+  reviewedBy?: string | null;
+  lastVerifiedAt?: string | null;
+  references: PreviewAeoReference[];
+}
+
+export interface PreviewNavDropdownItem {
+  label: string;
+  href: string;
+  description?: string | null;
+  badge?: string | null;
+}
+
+export interface PreviewHeaderNavItem {
+  label: string;
+  href: string;
+  navType: "link" | "services-megamenu" | "dropdown";
+  external: boolean;
+  dropdownItems: PreviewNavDropdownItem[];
+}
+
+export interface PreviewFooterColumn {
+  heading: string;
+  links: Array<{
+    label: string;
+    href: string;
+    external: boolean;
+  }>;
+}
+
 export type PreviewPageSectionBlock =
   | {
       blockType: "heroSection";
@@ -81,6 +119,7 @@ export type PreviewPageSectionBlock =
       heading: string;
       highlightedWord?: string | null;
       subheading?: string | null;
+      directAnswer?: string | null;
       primaryCtaLabel?: string | null;
       primaryCtaHref?: string | null;
       secondaryCtaLabel?: string | null;
@@ -97,14 +136,143 @@ export type PreviewPageSectionBlock =
         }> | null;
       } | null;
       media?: string | PreviewMedia | null;
+      mobileMedia?: string | PreviewMedia | null;
     }
   | {
       blockType: "richContent";
       id?: string | null;
       eyebrow?: string | null;
       sectionTag?: string | null;
+      maxWidth?: "narrow" | "wide" | null;
       sectionTitle?: string | null;
+      directAnswer?: string | null;
       body: PreviewLexicalState;
+    }
+  | {
+      blockType: "imageTextSection";
+      id?: string | null;
+      eyebrow?: string | null;
+      sectionTag?: string | null;
+      alignment?: "image-right" | "image-left" | null;
+      heading: string;
+      highlightedPhrase?: string | null;
+      copy: PreviewLexicalState;
+      desktopMedia?: string | PreviewMedia | null;
+      mobileMedia?: string | PreviewMedia | null;
+      ctaLabel?: string | null;
+      ctaHref?: string | null;
+    }
+  | {
+      blockType: "imageGallery";
+      id?: string | null;
+      eyebrow?: string | null;
+      sectionTag?: string | null;
+      columns?: "2" | "3" | "4" | null;
+      heading?: string | null;
+      description?: string | null;
+      items?: Array<{
+        id?: string | null;
+        title?: string | null;
+        caption?: string | null;
+        desktopMedia?: string | PreviewMedia | null;
+        mobileMedia?: string | PreviewMedia | null;
+        href?: string | null;
+      }> | null;
+    }
+  | {
+      blockType: "servicesShowcase";
+      id?: string | null;
+      eyebrow?: string | null;
+      sectionTag?: string | null;
+      layoutVariant?: "cards-grid" | "pillars-directory" | null;
+      heading: string;
+      highlightedPhrase?: string | null;
+      description?: string | null;
+      useAllPublishedServices?: boolean | null;
+      selectedServices?: Array<string | Record<string, unknown>> | null;
+      ctaLabel?: string | null;
+      ctaHref?: string | null;
+    }
+  | {
+      blockType: "statisticsSection";
+      id?: string | null;
+      eyebrow?: string | null;
+      sectionTag?: string | null;
+      heading?: string | null;
+      description?: string | null;
+      metrics?: Array<{
+        id?: string | null;
+        value: string;
+        label: string;
+        context?: string | null;
+        sourceNote?: string | null;
+      }> | null;
+    }
+  | {
+      blockType: "testimonialsSection";
+      id?: string | null;
+      eyebrow?: string | null;
+      sectionTag?: string | null;
+      heading?: string | null;
+      description?: string | null;
+      items?: Array<{
+        id?: string | null;
+        quote: string;
+        authorName: string;
+        authorRole?: string | null;
+        company?: string | null;
+        verifiedPermission?: boolean | null;
+      }> | null;
+    }
+  | {
+      blockType: "pricingSection";
+      id?: string | null;
+      eyebrow?: string | null;
+      sectionTag?: string | null;
+      heading: string;
+      highlightedPhrase?: string | null;
+      description?: string | null;
+      tiers?: Array<{
+        id?: string | null;
+        name: string;
+        badge?: string | null;
+        highlighted?: boolean | null;
+        priceLabel: string;
+        billingPeriod?: string | null;
+        description?: string | null;
+        features?: Array<{ id?: string | null; label: string }> | null;
+        ctaLabel?: string | null;
+        ctaHref?: string | null;
+      }> | null;
+    }
+  | {
+      blockType: "logoShowcase";
+      id?: string | null;
+      eyebrow?: string | null;
+      sectionTag?: string | null;
+      heading?: string | null;
+      description?: string | null;
+      logos?: Array<{
+        id?: string | null;
+        name: string;
+        categoryTag?: string | null;
+        href?: string | null;
+        logo?: string | PreviewMedia | null;
+      }> | null;
+    }
+  | {
+      blockType: "videoSection";
+      id?: string | null;
+      eyebrow?: string | null;
+      sectionTag?: string | null;
+      heading: string;
+      description?: string | null;
+      sourceType?: "external" | "poster-link" | null;
+      durationLabel?: string | null;
+      externalVideoUrl?: string | null;
+      posterDesktop?: string | PreviewMedia | null;
+      posterMobile?: string | PreviewMedia | null;
+      transcriptSummary?: string | null;
     }
   | {
       blockType: "featureGrid";
@@ -217,7 +385,10 @@ export type PreviewPageSectionBlock =
   | {
       blockType: "faqSection";
       id?: string | null;
+      eyebrow?: string | null;
       sectionTitle?: string | null;
+      description?: string | null;
+      emitFaqSchema?: boolean | null;
       faqs?: Array<{
         id?: string | null;
         question: string;
@@ -331,6 +502,14 @@ export interface PreviewSiteConfig {
   logoAlt: string;
   faviconUrl: string;
   footerText: string | null;
+  navigation: {
+    headerNavItems: PreviewHeaderNavItem[];
+    headerCta: {
+      label: string;
+      href: string;
+    };
+    footerColumns: PreviewFooterColumn[];
+  };
 }
 
 export interface PreviewPageData {
@@ -345,6 +524,7 @@ export interface PreviewPageData {
   legalMeta: PreviewPageLegalMeta | null;
   contentLexical: PreviewLexicalState | null;
   sections: PreviewPageSectionBlock[];
+  aeo: PreviewAeoData;
 }
 
 export interface PreviewServiceData {
@@ -434,6 +614,7 @@ export interface PreviewServiceData {
     description: string;
   }>;
   fullDescriptionLexical: PreviewLexicalState | null;
+  aeo: PreviewAeoData;
 }
 
 export interface PreviewBlogArticle {
@@ -467,6 +648,7 @@ export interface PreviewBlogArticle {
   relatedSlugs: string[];
   lexicalContent: PreviewLexicalState | null;
   tags: string[];
+  aeo: PreviewAeoData;
 }
 
 export const DEFAULT_SITE_CONFIG: PreviewSiteConfig = {
@@ -527,6 +709,14 @@ export const DEFAULT_SITE_CONFIG: PreviewSiteConfig = {
   logoAlt: "Talentwave Digital Logo",
   faviconUrl: "/icon.png",
   footerText: null,
+  navigation: {
+    headerNavItems: [],
+    headerCta: {
+      label: "Start a Project",
+      href: "/contact",
+    },
+    footerColumns: [],
+  },
 };
 
 const SOCIAL_LABEL_MAP: Record<string, string> = {
@@ -777,6 +967,101 @@ export function mapPreviewWebsiteSettings(
     logoAlt,
     faviconUrl,
     footerText: nonEmpty(doc.footerText) ?? null,
+    navigation: {
+      headerNavItems: asArray(doc.headerNavItems)
+        .map((item): PreviewHeaderNavItem | null => {
+          const entry = asRecord(item);
+          const label = nonEmpty(entry.label);
+          const href = sanitizePreviewHref(entry.href);
+          if (!label || !href) {
+            return null;
+          }
+          const rawType = nonEmpty(entry.navType);
+          const navType: "link" | "services-megamenu" | "dropdown" =
+            rawType === "services-megamenu" || rawType === "dropdown"
+              ? rawType
+              : "link";
+          return {
+            label,
+            href,
+            navType,
+            external: entry.external === true,
+            dropdownItems: asArray(entry.dropdownItems)
+              .map((sub): PreviewNavDropdownItem | null => {
+                const subEntry = asRecord(sub);
+                const subLabel = nonEmpty(subEntry.label);
+                const subHref = sanitizePreviewHref(subEntry.href);
+                if (!subLabel || !subHref) {
+                  return null;
+                }
+                return {
+                  label: subLabel,
+                  href: subHref,
+                  description: nonEmpty(subEntry.description) ?? null,
+                  badge: nonEmpty(subEntry.badge) ?? null,
+                };
+              })
+              .filter((x): x is PreviewNavDropdownItem => x !== null),
+          };
+        })
+        .filter((x): x is PreviewHeaderNavItem => x !== null),
+      headerCta: {
+        label: nonEmpty(asRecord(doc.headerCta).label) ?? "Start a Project",
+        href: sanitizePreviewHref(asRecord(doc.headerCta).href) ?? "/contact",
+      },
+      footerColumns: asArray(doc.footerColumns)
+        .map((col) => {
+          const colEntry = asRecord(col);
+          const heading = nonEmpty(colEntry.heading);
+          if (!heading) {
+            return null;
+          }
+          const links = asArray(colEntry.links)
+            .map((lnk) => {
+              const linkEntry = asRecord(lnk);
+              const label = nonEmpty(linkEntry.label);
+              const href = sanitizePreviewHref(linkEntry.href);
+              if (!label || !href) {
+                return null;
+              }
+              return {
+                label,
+                href,
+                external: linkEntry.external === true,
+              };
+            })
+            .filter(
+              (x): x is { label: string; href: string; external: boolean } =>
+                x !== null,
+            );
+          return { heading, links };
+        })
+        .filter((x): x is PreviewFooterColumn => x !== null),
+    },
+  };
+}
+
+function mapPreviewAeo(rawAeo: unknown): PreviewAeoData {
+  const aeo = asRecord(rawAeo);
+  return {
+    contentType: nonEmpty(aeo.contentType) ?? null,
+    directAnswer: nonEmpty(aeo.directAnswer) ?? null,
+    keyTakeaways: asArray(aeo.keyTakeaways)
+      .map((item) => nonEmpty(asRecord(item).text))
+      .filter((t): t is string => Boolean(t)),
+    reviewedBy: nonEmpty(aeo.reviewedBy) ?? null,
+    lastVerifiedAt: nonEmpty(aeo.lastVerifiedAt) ?? null,
+    references: asArray(aeo.references)
+      .map((ref) => {
+        const entry = asRecord(ref);
+        const label = nonEmpty(entry.label);
+        const url = sanitizePreviewHref(entry.url);
+        if (!label || !url) {
+          return null;
+        }
+        return { label, url };
+      })
+      .filter((r): r is PreviewAeoReference => r !== null),
   };
 }
 
@@ -823,6 +1108,7 @@ export function mapPreviewPage(doc: Record<string, unknown>): PreviewPageData {
         ? (doc.content as PreviewLexicalState)
         : null,
     sections: asArray<PreviewPageSectionBlock>(doc.sections),
+    aeo: mapPreviewAeo(doc.aeo),
   };
 }
 
@@ -1058,6 +1344,7 @@ export function mapPreviewService(
       doc.fullDescription && typeof doc.fullDescription === "object"
         ? (doc.fullDescription as PreviewLexicalState)
         : null,
+    aeo: mapPreviewAeo(doc.aeo),
   };
 }
 
@@ -1254,5 +1541,6 @@ export function mapPreviewBlogPost(
     tags: asArray(doc.tags)
       .map((t) => nonEmpty(asRecord(t).tag))
       .filter((t): t is string => Boolean(t)),
+    aeo: mapPreviewAeo(doc.aeo),
   };
 }
