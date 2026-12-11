@@ -42,6 +42,8 @@ jobs:
 
     env:
       NODE_ENV: test
+      DATABASE_URL: postgresql://postgres:ci_ephemeral_password_only@127.0.0.1:5432/talentwave_cms
+      DIRECT_URL: postgresql://postgres:ci_ephemeral_password_only@127.0.0.1:5432/talentwave_cms
       PAYLOAD_DATABASE_URL: postgresql://postgres:ci_ephemeral_password_only@127.0.0.1:5432/talentwave_payload
       PAYLOAD_DB_PUSH: "false"
       PAYLOAD_SECRET: ci-validation-secret-minimum-32-characters-long
@@ -71,15 +73,35 @@ jobs:
           npm run typecheck
           npm run lint
 
-      - name: Run Payload migrations & seed CI test owner against ephemeral Postgres
+      - name: Run Payload & Prisma migrations and seed ephemeral CI fixtures
         working-directory: cms
         env:
           PROVISION_OWNER_EMAIL: ci-owner@talentwavedigital.invalid
           PROVISION_OWNER_PASSWORD: CiOwnerTestPassword#2026!
           PROVISION_OWNER_NAME: CI Owner
         run: |
+          node -e '
+            const { Client } = require("pg");
+            (async () => {
+              const client = new Client({ connectionString: process.env.PAYLOAD_DATABASE_URL });
+              await client.connect();
+              try {
+                await client.query("CREATE DATABASE talentwave_cms");
+              } catch (err) {
+                if (err.code !== "42P04") throw err;
+              } finally {
+                await client.end();
+              }
+            })().catch((err) => {
+              console.error(err);
+              process.exit(1);
+            });
+          '
+          npm run prisma:migrate:deploy
+          npm run prisma:seed
           npm run migrate
           npm run provision:owner
+          npm run migrate:portfolio -- --execute --confirm-execute
 
       - name: Run CMS security, schema, preview, portfolio, page builder, and webhook tests
         working-directory: cms

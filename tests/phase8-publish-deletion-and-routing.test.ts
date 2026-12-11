@@ -272,6 +272,12 @@ describe("Phase 5 — Published-Content Deletion Handling & Dispatch Routing Saf
     assert.match(cmsWorkflow, /pull_request:/);
     assert.match(cmsWorkflow, /\bvalidate-cms:/);
     assert.match(cmsWorkflow, /--health-cmd\s+"pg_isready -U postgres -d talentwave_payload"/);
+    assert.match(cmsWorkflow, /\bDATABASE_URL: postgresql:\/\/postgres:ci_ephemeral_password_only@127\.0\.0\.1:5432\/talentwave_cms\b/);
+    assert.match(cmsWorkflow, /\bDIRECT_URL: postgresql:\/\/postgres:ci_ephemeral_password_only@127\.0\.0\.1:5432\/talentwave_cms\b/);
+    assert.match(cmsWorkflow, /CREATE DATABASE talentwave_cms/);
+    assert.match(cmsWorkflow, /npm run prisma:migrate:deploy/);
+    assert.match(cmsWorkflow, /npm run prisma:seed/);
+    assert.match(cmsWorkflow, /npm run migrate:portfolio -- --execute --confirm-execute/);
     assert.match(cmsWorkflow, /\bPROVISION_OWNER_EMAIL:/);
     assert.match(cmsWorkflow, /\bPROVISION_OWNER_PASSWORD:/);
     assert.match(cmsWorkflow, /\bPROVISION_OWNER_NAME:/);
