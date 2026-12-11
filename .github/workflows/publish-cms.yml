@@ -33,7 +33,7 @@ jobs:
           POSTGRES_PASSWORD: ci_ephemeral_password_only
           POSTGRES_DB: talentwave_payload
         options: >-
-          --health-cmd pg_isready
+          --health-cmd "pg_isready -U postgres -d talentwave_payload"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -74,9 +74,9 @@ jobs:
       - name: Run Payload migrations & seed CI test owner against ephemeral Postgres
         working-directory: cms
         env:
-          OWNER_EMAIL: ci-owner@talentwavedigital.invalid
-          OWNER_PASSWORD: CiOwnerTestPassword#2026!
-          OWNER_NAME: CI Owner
+          PROVISION_OWNER_EMAIL: ci-owner@talentwavedigital.invalid
+          PROVISION_OWNER_PASSWORD: CiOwnerTestPassword#2026!
+          PROVISION_OWNER_NAME: CI Owner
         run: |
           npm run migrate
           npm run provision:owner

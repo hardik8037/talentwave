@@ -431,41 +431,153 @@ jobs:
               --prev prev-manifest.json \
               --next build-manifest.json \
               --plan-out stale-cleanup-plan.json
-            STALE_LIST=$(node -e '
+            STALE_B64=$(node -e '
               const fs = require("node:fs");
               const plan = JSON.parse(fs.readFileSync("stale-cleanup-plan.json", "utf8"));
-              if (plan.status === "ready" && Array.isArray(plan.staleHtmlFiles)) {
-                for (const f of plan.staleHtmlFiles) {
-                  if (/^[a-zA-Z0-9][a-zA-Z0-9._\/-]*\.html$/.test(f) && !f.includes("..")) {
-                    console.log(f);
-                  }
+              if (plan.status !== "ready" || !Array.isArray(plan.staleHtmlFiles)) {
+                process.exit(0);
+              }
+              const unsafeChars = /[\x00-\x1f\x7f\\$`;&|><()\x27\x22*?~{}]/;
+              const protectedSegs = new Set([
+                "wordpress-old", ".private", ".tmb", "preview", "cms",
+                "wp-admin", "wp-content", "wp-includes", "_next", ".well-known", ".git", "cgi-bin"
+              ]);
+              const protectedRoots = new Set(["index.html", "404.html"]);
+              const validated = [];
+              for (const raw of plan.staleHtmlFiles) {
+                if (typeof raw !== "string" || !raw.length) {
+                  throw new Error("Invalid empty stale path entry.");
                 }
+                if (unsafeChars.test(raw) || raw.startsWith("/") || raw.endsWith("/") || raw.includes("//")) {
+                  throw new Error(`Refusing unsafe stale path: ${raw}`);
+                }
+                const segments = raw.split("/");
+                if (segments.some((s) => !s || s === "." || s === "..")) {
+                  throw new Error(`Refusing traversal segment in stale path: ${raw}`);
+                }
+                if (segments.length === 1 && protectedRoots.has(raw.toLowerCase())) {
+                  throw new Error(`Refusing protected root HTML path: ${raw}`);
+                }
+                if (segments.some((s) => {
+                  const l = s.toLowerCase();
+                  return protectedSegs.has(l) || l.startsWith("wp-") || l.startsWith(".ht") || l.startsWith(".env") || l.includes("wordpress");
+                })) {
+                  throw new Error(`Refusing protected path in stale plan: ${raw}`);
+                }
+                if (!raw.endsWith(".html")) {
+                  throw new Error(`Refusing non-HTML path in stale plan: ${raw}`);
+                }
+                validated.push(raw);
+              }
+              if (validated.length > 0) {
+                process.stdout.write(Buffer.from(validated.map((p) => `${p}\0`).join(""), "utf8").toString("base64"));
               }
             ')
-            if [ -n "${STALE_LIST}" ]; then
-              printf '%s\n' "${STALE_LIST}" | ssh -i ~/.ssh/hostinger_deploy_key -p "${HOSTINGER_SSH_PORT}" \
+            if [ -n "${STALE_B64}" ]; then
+              ssh -i ~/.ssh/hostinger_deploy_key -p "${HOSTINGER_SSH_PORT}" \
                 -o StrictHostKeyChecking=yes \
                 -o UserKnownHostsFile=~/.ssh/known_hosts \
                 -o IdentitiesOnly=yes \
                 -o BatchMode=yes \
                 "${HOSTINGER_SSH_USER}@${HOSTINGER_SSH_HOST}" \
-                bash -s -- "${PROD_TARGET_ABS}" <<'EOF'
+                bash -s -- "${PROD_TARGET_ABS}" "${STALE_B64}" <<'EOF'
                 set -euo pipefail
                 PROD_DIR="$1"
-                while IFS= read -r rel_html; do
+                STALE_PAYLOAD_B64="$2"
+                if [ -z "${PROD_DIR}" ] || [ -L "${PROD_DIR}" ] || [ ! -d "${PROD_DIR}" ]; then
+                  echo "Invalid production target directory: ${PROD_DIR}" >&2
+                  exit 1
+                fi
+                PROD_DIR_REAL=$(cd -P -- "${PROD_DIR}" 2>/dev/null && pwd -P) || {
+                  echo "Unable to resolve canonical production directory: ${PROD_DIR}" >&2
+                  exit 1
+                }
+                case "${STALE_PAYLOAD_B64}" in
+                  *[!A-Za-z0-9+/=]*|"")
+                    echo "Refusing malformed Base64 stale cleanup payload." >&2
+                    exit 1
+                    ;;
+                esac
+                decode_b64() {
+                  if printf '' | base64 --decode >/dev/null 2>&1; then
+                    base64 --decode
+                  elif printf '' | base64 -d >/dev/null 2>&1; then
+                    base64 -d
+                  else
+                    base64 -D
+                  fi
+                }
+                printf '%s' "${STALE_PAYLOAD_B64}" | decode_b64 | while IFS= read -r -d '' rel_html; do
                   [ -z "${rel_html}" ] && continue
                   case "${rel_html}" in
-                    ../*|*/../*|/*|wordpress-old/*|.private/*|.tmb/*|preview/*|cms/*)
+                    ..|../*|*/..|*/../*|.|./*|*/.|*/./*|/*|*//*|*\\*)
                       echo "Refusing unsafe stale path: ${rel_html}" >&2
                       exit 1
                       ;;
+                    wordpress-old/*|.private/*|.tmb/*|preview/*|cms/*|*/wordpress-old/*|*/.private/*|*/.tmb/*|*/preview/*|*/cms/*|wp-*|*/wp-*|.ht*|*/.ht*|.env*|*/.env*|_next|_next/*|index.html|404.html)
+                      echo "Refusing protected stale path: ${rel_html}" >&2
+                      exit 1
+                      ;;
+                    *'$'*|*'&'*|*';'*|*'|'*|*'>'*|*'<'*|*'('*|*')'*|*'`'*|*'*'*|*'?'*|*'~'*|*'{'*|*'}'*|*'"'*|*"'"*|*$'\n'*|*$'\r'*|*$'\t'*)
+                      echo "Refusing shell-special characters in stale path: ${rel_html}" >&2
+                      exit 1
+                      ;;
+                    *.html)
+                      ;;
+                    *)
+                      echo "Refusing non-HTML stale path: ${rel_html}" >&2
+                      exit 1
+                      ;;
                   esac
-                  if [ -f "${PROD_DIR}/${rel_html}" ]; then
-                    rm -f -- "${PROD_DIR}/${rel_html}"
-                    echo "Pruned stale HTML: ${rel_html}"
+                  check_path="${PROD_DIR_REAL}"
+                  IFS='/' read -r -a path_parts <<< "${rel_html}"
+                  part_count=${#path_parts[@]}
+                  part_idx=0
+                  for part in "${path_parts[@]}"; do
+                    if [ -z "${part}" ] || [ "${part}" = "." ] || [ "${part}" = ".." ]; then
+                      echo "Refusing invalid path segment in stale path: ${rel_html}" >&2
+                      exit 1
+                    fi
+                    check_path="${check_path}/${part}"
+                    if [ -L "${check_path}" ]; then
+                      echo "Refusing symlink component in stale cleanup path: ${check_path}" >&2
+                      exit 1
+                    fi
+                    part_idx=$((part_idx + 1))
+                    if [ "${part_idx}" -lt "${part_count}" ] && [ -e "${check_path}" ] && [ ! -d "${check_path}" ]; then
+                      echo "Refusing non-directory parent component in stale path: ${check_path}" >&2
+                      exit 1
+                    fi
+                  done
+                  target_parent="${PROD_DIR_REAL}"
+                  if [ "${part_count}" -gt 1 ]; then
+                    target_parent="${PROD_DIR_REAL}/${rel_html%/*}"
+                  fi
+                  if [ -d "${target_parent}" ]; then
+                    parent_real=$(cd -P -- "${target_parent}" 2>/dev/null && pwd -P) || {
+                      echo "Unable to resolve parent directory for stale path: ${rel_html}" >&2
+                      exit 1
+                    }
+                    case "${parent_real}" in
+                      "${PROD_DIR_REAL}"|"${PROD_DIR_REAL}/"*)
+                        ;;
+                      *)
+                        echo "Refusing stale target resolving outside production directory: ${rel_html}" >&2
+                        exit 1
+                        ;;
+                    esac
+                    target_leaf="${rel_html##*/}"
+                    if [ -L "${parent_real}/${target_leaf}" ]; then
+                      echo "Refusing symlink deletion: ${rel_html}" >&2
+                      exit 1
+                    fi
+                    if [ -f "${parent_real}/${target_leaf}" ]; then
+                      rm -f -- "${parent_real}/${target_leaf}"
+                      echo "Pruned stale HTML: ${rel_html}"
+                    fi
                   fi
                 done
-              EOF
+          EOF
             fi
           fi
 

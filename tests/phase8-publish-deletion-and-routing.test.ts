@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -270,8 +271,45 @@ describe("Phase 5 — Published-Content Deletion Handling & Dispatch Routing Saf
     assert.match(cmsWorkflow, /-\s*"cms\/\*\*"/);
     assert.match(cmsWorkflow, /pull_request:/);
     assert.match(cmsWorkflow, /\bvalidate-cms:/);
+    assert.match(cmsWorkflow, /--health-cmd\s+"pg_isready -U postgres -d talentwave_payload"/);
+    assert.match(cmsWorkflow, /\bPROVISION_OWNER_EMAIL:/);
+    assert.match(cmsWorkflow, /\bPROVISION_OWNER_PASSWORD:/);
+    assert.match(cmsWorkflow, /\bPROVISION_OWNER_NAME:/);
+    assert.equal(/^\s*OWNER_(NAME|EMAIL|PASSWORD):/m.test(cmsWorkflow), false);
     assert.equal(cmsWorkflow.includes("CMS_HOSTINGER_DEPLOY_WEBHOOK"), false);
     assert.equal(cmsWorkflow.includes("deploy-cms:"), false);
     assert.equal(cmsWorkflow.includes("HOSTINGER_SSH_"), false);
+    assert.equal(cmsWorkflow.includes("hbuilds"), false);
+
+    // Post-deploy HTTPS verification exists on both static targets
+    assert.ok(mainWorkflow.includes("https://talentwavedigital.com${route}"));
+    assert.ok(portfolioWorkflow.includes("https://work.talentwavedigital.com${route}"));
+
+    // Every extracted run: shell script across all 3 workflows must pass `bash -n`
+    for (const wfPath of [
+      ".github/workflows/publish-static-site.yml",
+      ".github/workflows/publish-portfolio.yml",
+      ".github/workflows/publish-cms.yml",
+    ]) {
+      const parsedJson = execFileSync(
+        "ruby",
+        ["-ryaml", "-rjson", "-e", "puts JSON.generate(YAML.load_file(ARGV[0]))", wfPath],
+        { encoding: "utf8" }
+      );
+      const parsed = JSON.parse(parsedJson) as {
+        jobs?: Record<string, { steps?: Array<{ name?: string; run?: string }> }>;
+      };
+      for (const [jobId, job] of Object.entries(parsed.jobs ?? {})) {
+        for (const step of job.steps ?? []) {
+          if (!step.run) continue;
+          const sanitizedScript = step.run.replace(/\$\{\{[\s\S]*?\}\}/g, "CI_EXPR");
+          execFileSync("bash", ["-n"], {
+            input: sanitizedScript,
+            stdio: ["pipe", "pipe", "pipe"],
+          });
+          assert.ok(jobId.length > 0);
+        }
+      }
+    }
   });
 });

@@ -1,9 +1,14 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test, { describe } from "node:test";
+import {
+  computeStaleStaticHtmlCleanupPlan,
+  normalizeSafeManifestRelativePath,
+  StaleCleanupValidationError,
+} from "../scripts/stale-static-cleanup";
 import {
   DEFAULT_ISOLATED_STAGING_DIR,
   resolveStagingDeployConfig,
@@ -349,6 +354,22 @@ describe("Talentwave Digital — Phase 5 Website Pages Integration & Publishing 
     assert.ok(yaml.includes("domains/talentwavedigital.com/nextjs-staging-preview"));
     assert.ok(yaml.includes("scripts/deploy-target-guard.ts"));
     assert.ok(yaml.includes("scripts/stale-static-cleanup.ts"));
+    assert.ok(yaml.includes("talentwave-static-manifest"));
+    assert.ok(yaml.includes("STALE_B64"));
+    assert.ok(yaml.includes("STALE_PAYLOAD_B64"));
+    assert.ok(yaml.includes("read -r -d '' rel_html"));
+    assert.ok(yaml.includes("PROD_DIR_REAL=$(cd -P"));
+    assert.ok(yaml.includes("Refusing symlink component in stale cleanup path"));
+    assert.ok(yaml.includes("Refusing stale target resolving outside production directory"));
+    assert.equal(yaml.includes("STALE_FILES[@]"), false);
+    assert.ok(yaml.includes("wordpress-old/*|.private/*|.tmb/*|preview/*|cms/*"));
+    assert.ok(yaml.includes("https://talentwavedigital.com${route}"));
+    // Ensure stale cleanup executes BEFORE uploading next build-manifest.json
+    const staleCmdIdx = yaml.indexOf("npx tsx scripts/stale-static-cleanup.ts");
+    const manifestUploadIdx = yaml.indexOf("${HOSTINGER_SSH_USER}@${HOSTINGER_SSH_HOST}:${MANIFEST_REMOTE}");
+    assert.ok(staleCmdIdx > 0 && manifestUploadIdx > staleCmdIdx);
+    // Closing heredoc EOF must align at run-block column 1 (10 spaces in YAML) so bash parses it cleanly
+    assert.equal(/\n {11,}EOF\r?\n/.test(yaml), false);
     assert.ok(yaml.includes("github.ref == 'refs/heads/main'"));
     assert.ok(yaml.includes("scripts/deploy-production-guard.ts"));
     assert.ok(yaml.includes(EXPECTED_PRODUCTION_PUBLIC_HTML));
@@ -499,6 +520,210 @@ describe("Talentwave Digital — Phase 5 Website Pages Integration & Publishing 
     assert.equal(evalGhaIf(prodIfExpr, { ref: "refs/heads/main", eventName: "repository_dispatch", enableAutoPublish: "true" }), true);
     assert.equal(evalGhaIf(prodIfExpr, { ref: "refs/heads/main", eventName: "repository_dispatch", enableAutoPublish: "false" }), false);
     assert.equal(evalGhaIf(stagingIfExpr, { ref: "refs/heads/main", eventName: "repository_dispatch", enableHostingerDeploy: "true" }), false);
+  });
+
+  test("5b. Main website SSH stale cleanup Base64+NUL transfer preserves spaces cleanly and fails closed on shell-special, traversal, symlink, and protected paths", async () => {
+    const workflowPath = path.join(process.cwd(), ".github/workflows/publish-static-site.yml");
+    const yaml = await fs.readFile(workflowPath, "utf8");
+
+    const encoderMatch = yaml.match(/STALE_B64=\$\(node -e '([\s\S]*?)\r?\n {12}'\)/);
+    assert.ok(encoderMatch, "Could not extract runner STALE_B64 Node encoder from publish-static-site.yml");
+    const nodeEncoderCode = encoderMatch[1];
+
+    const remoteMatch = yaml.match(
+      /bash -s -- "\$\{PROD_TARGET_ABS\}" "\$\{STALE_B64\}" <<'EOF'\r?\n([\s\S]*?)\r?\n {10}EOF/
+    );
+    assert.ok(remoteMatch, "Could not extract remote bash stale cleanup script from publish-static-site.yml");
+    const remoteScript = remoteMatch[1].replace(/^ {16}/gm, "");
+
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "tw-ssh-stale-"));
+    try {
+      const prodDir = path.join(tmpDir, "prod");
+      await fs.mkdir(path.join(prodDir, "blog"), { recursive: true });
+      await fs.mkdir(path.join(prodDir, "services"), { recursive: true });
+      await fs.mkdir(path.join(prodDir, "campaigns/2026/winter"), { recursive: true });
+      await fs.mkdir(path.join(prodDir, "wordpress-old"), { recursive: true });
+      await fs.mkdir(path.join(prodDir, ".private"), { recursive: true });
+      await fs.mkdir(path.join(prodDir, ".tmb"), { recursive: true });
+      await fs.mkdir(path.join(prodDir, "preview"), { recursive: true });
+      await fs.mkdir(path.join(prodDir, "cms"), { recursive: true });
+
+      const keepFiles = [
+        "index.html",
+        "404.html",
+        "blog/my.html",
+        "blog/post.html",
+        "campaigns/2026/winter/live.html",
+        "wordpress-old/index.html",
+        ".private/secret.html",
+        ".tmb/thumb.html",
+        "preview/stage.html",
+        "cms/admin.html",
+      ];
+      const staleFiles = [
+        "blog/my archived post.html",
+        "services/old-service.html",
+        "campaigns/2026/winter/retired.html",
+        "campaigns/2026/winter offer.html",
+      ];
+
+      for (const rel of [...keepFiles, ...staleFiles]) {
+        await fs.writeFile(path.join(prodDir, rel), `<html>${rel}</html>`, "utf8");
+      }
+
+      // 1. Filenames with spaces transfer without word-splitting and delete ONLY exact targets
+      const planPath = path.join(tmpDir, "stale-cleanup-plan.json");
+      await fs.writeFile(
+        planPath,
+        JSON.stringify({ status: "ready", staleHtmlFiles: staleFiles }),
+        "utf8"
+      );
+      const encodeRes = spawnSync(process.execPath, ["-e", nodeEncoderCode], {
+        cwd: tmpDir,
+        encoding: "utf8",
+      });
+      assert.equal(encodeRes.status, 0, encodeRes.stderr);
+      const encodedB64 = encodeRes.stdout.trim();
+      assert.match(encodedB64, /^[A-Za-z0-9+/=]+$/);
+
+      const remoteRes = spawnSync("bash", ["-s", "--", prodDir, encodedB64], {
+        input: remoteScript,
+        cwd: tmpDir,
+        encoding: "utf8",
+      });
+      assert.equal(remoteRes.status, 0, remoteRes.stderr);
+
+      for (const removed of staleFiles) {
+        await assert.rejects(() => fs.access(path.join(prodDir, removed)));
+      }
+      for (const kept of keepFiles) {
+        await fs.access(path.join(prodDir, kept));
+      }
+
+      // 2. Shell-special chars, traversal, absolute paths, and protected dirs fail closed on BOTH runner encoder and remote decoder
+      const outsideFile = path.join(tmpDir, "outside.html");
+      await fs.writeFile(outsideFile, "outside", "utf8");
+
+      const unsafePaths = [
+        "blog/bad$(touch injected).html",
+        "blog/bad;touch injected;.html",
+        "blog/bad`touch injected`.html",
+        "blog/bad'quote.html",
+        'blog/bad"dquote.html',
+        "../outside.html",
+        "blog/../../outside.html",
+        "/etc/passwd.html",
+        "wordpress-old/index.html",
+        ".private/secret.html",
+        ".tmb/thumb.html",
+        "preview/stage.html",
+        "cms/admin.html",
+        "index.html",
+        "404.html",
+      ];
+
+      for (const unsafeRel of unsafePaths) {
+        await fs.writeFile(
+          planPath,
+          JSON.stringify({ status: "ready", staleHtmlFiles: [unsafeRel] }),
+          "utf8"
+        );
+        const badEncode = spawnSync(process.execPath, ["-e", nodeEncoderCode], {
+          cwd: tmpDir,
+          encoding: "utf8",
+        });
+        assert.notEqual(badEncode.status, 0, `Runner encoder must reject: ${unsafeRel}`);
+
+        const forgedB64 = Buffer.from(`${unsafeRel}\0`, "utf8").toString("base64");
+        const badRemote = spawnSync("bash", ["-s", "--", prodDir, forgedB64], {
+          input: remoteScript,
+          cwd: tmpDir,
+          encoding: "utf8",
+        });
+        assert.notEqual(badRemote.status, 0, `Remote decoder must reject: ${unsafeRel}`);
+        await assert.rejects(() => fs.access(path.join(tmpDir, "injected")));
+        await fs.access(outsideFile);
+        for (const kept of keepFiles) {
+          await fs.access(path.join(prodDir, kept));
+        }
+      }
+
+      // 3. Symlinked final file, parent directory symlink pointing outside prodDir, and symlinked prodDir ALL fail closed
+      await fs.symlink(outsideFile, path.join(prodDir, "blog/sym.html"));
+      const symB64 = Buffer.from("blog/sym.html\0", "utf8").toString("base64");
+      const symRemote = spawnSync("bash", ["-s", "--", prodDir, symB64], {
+        input: remoteScript,
+        cwd: tmpDir,
+        encoding: "utf8",
+      });
+      assert.notEqual(symRemote.status, 0, "Remote decoder must refuse final-file symlink deletion");
+      await fs.access(outsideFile);
+
+      const outsideDir = path.join(tmpDir, "outside-dir");
+      await fs.mkdir(path.join(outsideDir, "winter"), { recursive: true });
+      const outsideNestedFile = path.join(outsideDir, "target.html");
+      const outsideDeepFile = path.join(outsideDir, "winter/deep-target.html");
+      await fs.writeFile(outsideNestedFile, "outside dir file", "utf8");
+      await fs.writeFile(outsideDeepFile, "outside deep dir file", "utf8");
+
+      // Direct parent directory symlink pointing outside prodDir
+      await fs.symlink(outsideDir, path.join(prodDir, "symlink-parent"));
+      const parentSymB64 = Buffer.from("symlink-parent/target.html\0", "utf8").toString("base64");
+      const parentSymRemote = spawnSync("bash", ["-s", "--", prodDir, parentSymB64], {
+        input: remoteScript,
+        cwd: tmpDir,
+        encoding: "utf8",
+      });
+      assert.notEqual(parentSymRemote.status, 0, "Remote decoder must refuse direct parent-directory symlink");
+      assert.match(parentSymRemote.stderr, /Refusing symlink component/);
+      await fs.access(outsideNestedFile);
+
+      // Nested intermediate parent component symlink pointing outside prodDir
+      await fs.symlink(outsideDir, path.join(prodDir, "campaigns/symlink-sub"));
+      const nestedParentSymB64 = Buffer.from(
+        "campaigns/symlink-sub/winter/deep-target.html\0",
+        "utf8"
+      ).toString("base64");
+      const nestedParentSymRemote = spawnSync("bash", ["-s", "--", prodDir, nestedParentSymB64], {
+        input: remoteScript,
+        cwd: tmpDir,
+        encoding: "utf8",
+      });
+      assert.notEqual(
+        nestedParentSymRemote.status,
+        0,
+        "Remote decoder must refuse intermediate parent-directory symlink"
+      );
+      assert.match(nestedParentSymRemote.stderr, /Refusing symlink component/);
+      await fs.access(outsideDeepFile);
+
+      // Symlinked PROD_DIR itself fails closed
+      const prodSymlink = path.join(tmpDir, "prod-symlink");
+      await fs.symlink(outsideDir, prodSymlink);
+      const prodSymRemote = spawnSync(
+        "bash",
+        ["-s", "--", prodSymlink, Buffer.from("target.html\0", "utf8").toString("base64")],
+        {
+          input: remoteScript,
+          cwd: tmpDir,
+          encoding: "utf8",
+        }
+      );
+      assert.notEqual(prodSymRemote.status, 0, "Remote decoder must refuse symlinked PROD_DIR");
+      await fs.access(outsideNestedFile);
+
+      // 4. stale-static-cleanup.ts keeps spaces non-splittable & rejects shell-special/traversal fail-closed
+      assert.throws(() => normalizeSafeManifestRelativePath("bad$(id).html"), StaleCleanupValidationError);
+      assert.throws(() => normalizeSafeManifestRelativePath("../outside.html"), StaleCleanupValidationError);
+      const spacedPlan = await computeStaleStaticHtmlCleanupPlan({
+        previousManifest: { files: [{ path: "blog/my archived post.html" }, { path: "index.html" }] },
+        nextManifest: { files: [{ path: "index.html" }] },
+      });
+      assert.deepEqual(spacedPlan.staleHtmlFiles, []);
+      assert.deepEqual(spacedPlan.ignoredNonHtmlFiles, ["blog/my archived post.html"]);
+    } finally {
+      await fs.rm(tmpDir, { recursive: true, force: true });
+    }
   });
 
   test("6. Staging path guard rejects WordPress public_html, traversal, empty, and malformed paths while accepting isolated staging targets", () => {
