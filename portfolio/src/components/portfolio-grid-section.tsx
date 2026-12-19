@@ -277,6 +277,15 @@ export function PortfolioGridSection({
               const showLogo =
                 Boolean(project.projectLogo?.url) &&
                 !failedLogoIds.has(project.id);
+              const services = Array.isArray(project.servicesDelivered)
+                ? project.servicesDelivered
+                    .filter(
+                      (service): service is string =>
+                        typeof service === "string"
+                    )
+                    .map((service) => service.trim())
+                    .filter(Boolean)
+                : [];
 
               return (
                 <TiltCard3D
@@ -394,18 +403,20 @@ export function PortfolioGridSection({
                         )}
                       </div>
 
-                      <div className="pt-2 border-t border-white/[0.08]">
-                        <div className="flex flex-wrap gap-1.5">
-                          {project.servicesDelivered.map((service) => (
-                            <span
-                              key={service}
-                              className="rounded-full border border-white/[0.12] bg-white/[0.03] px-2.5 py-1 font-mono text-[11px] text-secondary-text shadow-[inset_0_1px_0_rgba(255,255,255,0.10)] transition-colors group-hover:border-white/[0.22] group-hover:text-primary-text"
-                            >
-                              {service}
-                            </span>
-                          ))}
+                      {services.length > 0 && (
+                        <div className="pt-2 border-t border-white/[0.08]">
+                          <div className="flex flex-wrap gap-1.5">
+                            {services.map((service) => (
+                              <span
+                                key={service}
+                                className="rounded-full border border-white/[0.12] bg-white/[0.03] px-2.5 py-1 font-mono text-[11px] text-secondary-text shadow-[inset_0_1px_0_rgba(255,255,255,0.10)] transition-colors group-hover:border-white/[0.22] group-hover:text-primary-text"
+                              >
+                                {service}
+                              </span>
+                            ))}
+                          </div>
                         </div>
-                      </div>
+                      )}
                     </div>
 
                     <button

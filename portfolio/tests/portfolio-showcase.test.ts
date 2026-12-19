@@ -297,4 +297,79 @@ describe("Standalone Portfolio Data, Filtering, CMS Mapping & WhatsApp Brief Bui
       false
     );
   });
+
+  test("preserves multi-service arrays (e.g. Pre-Production and Post-Production) and handles empty or missing services gracefully", async () => {
+    const config = getPortfolioCmsConfig({
+      CMS_INTEGRATION_ENABLED: "true",
+      CMS_ALLOW_STATIC_FALLBACK: "false",
+      CMS_API_URL: "https://cms.talentwavedigital.com",
+    });
+
+    const mockFetch = async () =>
+      new Response(
+        JSON.stringify({
+          docs: [
+            {
+              id: "navdhaaga-1",
+              title: "Navdhaaga",
+              slug: "navdhaaga",
+              clientName: "Navdhaaga",
+              growthTrack: "india",
+              countryMarket: "India",
+              servicesDelivered: [
+                "Social Media Management",
+                "Pre-Production",
+                "Post-Production",
+                "Pre-Production",
+                " ",
+              ],
+              shortDescription: "Full creative production and social management.",
+              editorialStatus: "published",
+              _status: "published",
+              displayOrder: 0,
+            },
+            {
+              id: "empty-services-1",
+              title: "No Services Yet",
+              slug: "no-services-yet",
+              clientName: "No Services Yet",
+              growthTrack: "india",
+              countryMarket: "India",
+              servicesDelivered: null,
+              shortDescription: "Project with missing services array.",
+              editorialStatus: "published",
+              _status: "published",
+              displayOrder: 1,
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+
+    const catalog = await getPortfolioCatalogFromSource({
+      config,
+      fetchFn: mockFetch,
+    });
+
+    assert.equal(catalog.projects.length, 2);
+    assert.deepEqual(catalog.projects[0].servicesDelivered, [
+      "Social Media Management",
+      "Pre-Production",
+      "Post-Production",
+    ]);
+    assert.deepEqual(catalog.projects[1].servicesDelivered, []);
+    assert.equal(catalog.serviceCounts["Social Media Management"], 1);
+    assert.equal(catalog.serviceCounts["Pre-Production"], 1);
+    assert.equal(catalog.serviceCounts["Post-Production"], 1);
+
+    const gridSection = fs.readFileSync(
+      path.resolve("src/components/portfolio-grid-section.tsx"),
+      "utf8"
+    );
+    assert.equal(
+      /servicesDelivered\.slice\(|line-clamp-/.test(gridSection),
+      false
+    );
+    assert.match(gridSection, /services\.map\(\(service\)\s*=>/);
+  });
 });

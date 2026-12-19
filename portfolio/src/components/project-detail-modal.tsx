@@ -41,8 +41,16 @@ export function ProjectDetailModal({
 
   const isGold = project.growthTrack === "jewellery";
   const heroVisual = project.featuredImage ?? project.projectLogo;
+  const services = Array.isArray(project.servicesDelivered)
+    ? project.servicesDelivered
+        .filter((service): service is string => typeof service === "string")
+        .map((service) => service.trim())
+        .filter(Boolean)
+    : [];
+  const serviceSummary =
+    services.length > 0 ? services.join(", ") : "Digital Growth Services";
   const waHref = buildWhatsAppUrl(
-    `Hi TalentWave Digital, I saw ${project.clientName} in your portfolio and I'm interested in ${project.servicesDelivered.join(", ")} for my brand.`
+    `Hi TalentWave Digital, I saw ${project.clientName} in your portfolio and I'm interested in ${serviceSummary} for my brand.`
   );
   const ctaHref = project.ctaUrl ?? waHref;
   const ctaLabel = project.ctaLabel ?? "Request Similar Work";
@@ -126,21 +134,23 @@ export function ProjectDetailModal({
           ))}
         </div>
 
-        <div className="mt-6">
-          <h4 className="font-mono text-xs font-bold uppercase tracking-wider text-tertiary-text">
-            Services Delivered
-          </h4>
-          <div className="mt-2.5 flex flex-wrap gap-2">
-            {project.servicesDelivered.map((service) => (
-              <span
-                key={service}
-                className="rounded-lg border border-white/[0.12] bg-canvas px-3 py-1.5 text-xs font-semibold text-primary-text"
-              >
-                {service}
-              </span>
-            ))}
+        {services.length > 0 && (
+          <div className="mt-6">
+            <h4 className="font-mono text-xs font-bold uppercase tracking-wider text-tertiary-text">
+              Services Delivered
+            </h4>
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              {services.map((service) => (
+                <span
+                  key={service}
+                  className="rounded-lg border border-white/[0.12] bg-canvas px-3 py-1.5 text-xs font-semibold text-primary-text"
+                >
+                  {service}
+                </span>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
 
         {project.galleryImages.length > 0 && (
           <div className="mt-6">

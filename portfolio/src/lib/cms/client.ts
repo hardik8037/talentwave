@@ -114,6 +114,18 @@ export function mapCmsDocToPortfolioProject(
   const clientDomain = doc.clientDomain?.trim() || null;
   const detailedParagraphs = extractLexicalParagraphs(doc.detailedDescription);
 
+  const rawServices = Array.isArray(doc.servicesDelivered)
+    ? doc.servicesDelivered
+    : [];
+  const normalizedServices = Array.from(
+    new Set(
+      rawServices
+        .filter((service): service is string => typeof service === "string")
+        .map((service) => service.trim())
+        .filter((service) => service.length > 0)
+    )
+  );
+
   return {
     id: doc.id,
     slug: doc.slug,
@@ -126,7 +138,7 @@ export function mapCmsDocToPortfolioProject(
       doc.trackLabel?.trim() || GROWTH_TRACK_LABELS[doc.growthTrack],
     countryMarket: doc.countryMarket,
     category: doc.category?.trim() || null,
-    servicesDelivered: [...doc.servicesDelivered],
+    servicesDelivered: normalizedServices,
     shortDescription: doc.shortDescription,
     detailedParagraphs:
       detailedParagraphs.length > 0 ? detailedParagraphs : [doc.shortDescription],

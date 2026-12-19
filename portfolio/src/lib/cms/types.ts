@@ -13,6 +13,8 @@ export const PORTFOLIO_SERVICE_VALUES = [
   "Shopify Development",
   "AI Jewellery Shoot",
   "AI Reels",
+  "Pre-Production",
+  "Post-Production",
 ] as const;
 export type PortfolioServiceName = (typeof PORTFOLIO_SERVICE_VALUES)[number];
 
@@ -58,7 +60,11 @@ export const cmsPortfolioProjectSchema = z
     trackLabel: z.string().nullable().optional(),
     countryMarket: z.string().min(1),
     category: z.string().nullable().optional(),
-    servicesDelivered: z.array(z.string()).min(1),
+    servicesDelivered: z
+      .array(z.string())
+      .nullable()
+      .optional()
+      .transform((value) => (Array.isArray(value) ? value : [])),
     shortDescription: z.string().min(1),
     detailedDescription: z.unknown().nullable().optional(),
     ctaLabel: z.string().nullable().optional(),
