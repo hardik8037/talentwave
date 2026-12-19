@@ -1450,6 +1450,8 @@ export interface PortfolioProject {
     | 'Shopify Development'
     | 'AI Jewellery Shoot'
     | 'AI Reels'
+    | 'Pre-Production'
+    | 'Post-Production'
   )[];
   /**
    * Optional sector classification (e.g. Hospitality, Automotive).

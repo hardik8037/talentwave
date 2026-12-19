@@ -47,6 +47,8 @@ export const PORTFOLIO_SERVICE_OPTIONS = [
   { label: "Shopify Development", value: "Shopify Development" },
   { label: "AI Jewellery Shoot", value: "AI Jewellery Shoot" },
   { label: "AI Reels", value: "AI Reels" },
+  { label: "Pre-Production", value: "Pre-Production" },
+  { label: "Post-Production", value: "Post-Production" },
 ] as const;
 
 export type PortfolioServiceName = (typeof PORTFOLIO_SERVICE_OPTIONS)[number]["value"];
